@@ -16,19 +16,33 @@ class EqCurveView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
+    private fun dp(value: Float): Float = value * resources.displayMetrics.density
+
     private var gains: FloatArray = FloatArray(10)
     private var isSelectedState: Boolean = false
     private var accentColor: Int = Color.parseColor("#F43F5E")
 
+    var alignToBandCenters: Boolean = false
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    var verticalPaddingDp: Float = 4f
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     private val baselinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#33888888")
-        strokeWidth = 2f
+        strokeWidth = dp(1f)
         style = Paint.Style.STROKE
     }
 
     private val curvePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = accentColor
-        strokeWidth = 4f
+        strokeWidth = dp(1.5f)
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
@@ -48,7 +62,7 @@ class EqCurveView @JvmOverloads constructor(
         this.isSelectedState = isSelected
         this.accentColor = accentColor
         this.curvePaint.color = if (isSelected) accentColor else Color.parseColor("#888888")
-        this.curvePaint.strokeWidth = if (isSelected) 5f else 3.5f
+        this.curvePaint.strokeWidth = if (isSelected) dp(2f) else dp(1.5f)
         invalidate()
     }
 
@@ -64,10 +78,13 @@ class EqCurveView @JvmOverloads constructor(
         // Draw 0 dB reference line
         canvas.drawLine(0f, midY, w, midY, baselinePaint)
 
-        val dx = w / (gains.size - 1)
-        val amplitude = (h / 2f) - 6f // inset padding
+        val count = gains.size
+        val colWidth = w / count
+        val dx = if (alignToBandCenters) colWidth else w / (count - 1)
+        val vPad = dp(verticalPaddingDp)
+        val amplitude = ((h / 2f) - vPad).coerceAtLeast(1f)
 
-        fun pointX(i: Int) = dx * i
+        fun pointX(i: Int): Float = if (alignToBandCenters) (i + 0.5f) * colWidth else dx * i
         fun pointY(i: Int): Float {
             val clampedGain = gains[i].coerceIn(-12f, 12f)
             return midY - (clampedGain / 12f) * amplitude
@@ -76,15 +93,15 @@ class EqCurveView @JvmOverloads constructor(
         path.reset()
         path.moveTo(pointX(0), pointY(0))
 
-        for (i in 0 until gains.size - 1) {
+        for (i in 0 until count - 1) {
             val px = pointX(i)
             val py = pointY(i)
             val qx = pointX(i + 1)
             val qy = pointY(i + 1)
 
-            val cp1x = px + dx / 2f
+            val cp1x = px + (qx - px) / 2f
             val cp1y = py
-            val cp2x = qx - dx / 2f
+            val cp2x = qx - (qx - px) / 2f
             val cp2y = qy
 
             path.cubicTo(cp1x, cp1y, cp2x, cp2y, qx, qy)
@@ -93,8 +110,8 @@ class EqCurveView @JvmOverloads constructor(
         // Fill area under curve down to baseline
         fillPath.reset()
         fillPath.addPath(path)
-        fillPath.lineTo(w, midY)
-        fillPath.lineTo(0f, midY)
+        fillPath.lineTo(pointX(count - 1), midY)
+        fillPath.lineTo(pointX(0), midY)
         fillPath.close()
 
         val topAlphaColor = if (isSelectedState) {

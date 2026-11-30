@@ -7,6 +7,15 @@
         <item name="android:windowAnimationStyle">@style/BottomSheetAnimation</item>
     </style>
 
+    <style name="EqualizerBottomSheetDialogTheme" parent="Theme.Material3.DayNight.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/MYBottomSheetStyle</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
+        <item name="android:windowAnimationStyle">@style/BottomSheetAnimation</item>
+        <item name="colorPrimary">@color/ocean_blue</item>
+        <item name="colorSurface">@color/background</item>
+        <item name="colorOnSurface">@color/textMain</item>
+    </style>
+
     <style name="LeftDrawerBottomSheetDialogTheme" parent="Theme.Design.Light.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/MYBottomSheetStyle</item>
         <item name="android:windowSoftInputMode">adjustResize</item>

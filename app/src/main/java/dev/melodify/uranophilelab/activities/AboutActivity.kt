@@ -1,13 +1,11 @@
 package dev.melodify.uranophilelab.activities
 
 import android.os.Bundle
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.melodify.uranophilelab.BuildConfig
 import dev.melodify.uranophilelab.R
 import dev.melodify.uranophilelab.databinding.ActivityAboutBinding
-import dev.melodify.uranophilelab.utils.UpdateManager
 
 class AboutActivity : AppCompatActivity() {
     var binding: ActivityAboutBinding? = null
@@ -22,10 +20,6 @@ class AboutActivity : AppCompatActivity() {
         b.toolbar.setNavigationOnClickListener { finish() }
 
         b.versionTxt.titleTextView?.text = "Version - ${BuildConfig.VERSION_NAME}"
-        b.versionTxt.setOnClickListener {
-            Toast.makeText(this@AboutActivity, "Checking for updates...", Toast.LENGTH_SHORT).show()
-            UpdateManager.checkForUpdates(this@AboutActivity, isManualCheck = true)
-        }
 
         b.licenseTxt.setOnClickListener {
             val licenseText = try {

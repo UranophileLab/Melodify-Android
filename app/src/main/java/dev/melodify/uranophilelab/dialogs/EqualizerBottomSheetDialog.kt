@@ -8,12 +8,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.card.MaterialCardView
-import com.google.android.material.color.MaterialColors
 import com.google.android.material.materialswitch.MaterialSwitch
 import dev.melodify.uranophilelab.R
 import dev.melodify.uranophilelab.model.EqPreset
@@ -24,7 +24,7 @@ import dev.melodify.uranophilelab.utils.customview.EqCurveView
 import kotlin.math.abs
 
 class EqualizerBottomSheetDialog(context: Context) :
-    BottomSheetDialog(context, R.style.MyBottomSheetDialogTheme),
+    BottomSheetDialog(context, R.style.EqualizerBottomSheetDialogTheme),
     EqualizerManager.EqualizerChangeListener {
 
     private val sliders = mutableListOf<EqBandSliderView>()
@@ -47,6 +47,8 @@ class EqualizerBottomSheetDialog(context: Context) :
         eqSubtitle = view.findViewById(R.id.eqSubtitle)
         presetDescriptionText = view.findViewById(R.id.presetDescriptionText)
         liveCurveOverlay = view.findViewById(R.id.liveCurveOverlay)
+        liveCurveOverlay?.alignToBandCenters = true
+        liveCurveOverlay?.verticalPaddingDp = 12f
         categoriesContainer = view.findViewById(R.id.presetCategoriesContainer)
 
         sliders.clear()
@@ -87,10 +89,13 @@ class EqualizerBottomSheetDialog(context: Context) :
         super.onStart()
         val bottomSheet = findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
         bottomSheet?.let { sheet ->
+            sheet.layoutParams = sheet.layoutParams.apply {
+                height = ViewGroup.LayoutParams.MATCH_PARENT
+            }
+            sheet.requestLayout()
             val behavior = BottomSheetBehavior.from(sheet)
             behavior.state = BottomSheetBehavior.STATE_EXPANDED
             behavior.skipCollapsed = true
-            sheet.layoutParams.height = ViewGroup.LayoutParams.MATCH_PARENT
         }
     }
 
@@ -135,7 +140,10 @@ class EqualizerBottomSheetDialog(context: Context) :
         val activeName = preset?.name ?: "Custom"
         val statusText = if (enabled) "Active: $activeName" else "Disabled"
         eqSubtitle?.text = statusText
-        eqSubtitle?.setTextColor(if (enabled) Color.parseColor("#F43F5E") else Color.parseColor("#888888"))
+        eqSubtitle?.setTextColor(
+            if (enabled) Color.parseColor("#F43F5E")
+            else ContextCompat.getColor(context, R.color.textSec)
+        )
 
         if (preset != null) {
             presetDescriptionText?.text = preset.description
@@ -152,7 +160,12 @@ class EqualizerBottomSheetDialog(context: Context) :
         categoriesContainer?.removeAllViews()
         presetAdapters.clear()
 
-        val padding20Px = (20 * context.resources.displayMetrics.density).toInt()
+        val density = context.resources.displayMetrics.density
+        val padding20Px = (20 * density).toInt()
+        val topPadPx = (12 * density).toInt()
+        val bottomPadPx = (6 * density).toInt()
+        val cardRowHeightPx = (86 * density).toInt()
+        val textSecColor = ContextCompat.getColor(context, R.color.textSec)
 
         for ((category, presetIds) in EqPresets.kEqPresetCategories) {
             val presets = presetIds.mapNotNull { EqPresets.getPresetById(it) }
@@ -161,18 +174,18 @@ class EqualizerBottomSheetDialog(context: Context) :
             // Header
             val headerTv = TextView(context).apply {
                 text = category.uppercase()
-                setTextColor(Color.parseColor("#888888"))
+                setTextColor(textSecColor)
                 textSize = 10.5f
                 paint.isFakeBoldText = true
                 letterSpacing = 0.12f
-                setPadding(padding20Px, 16, padding20Px, 8)
+                setPadding(padding20Px, topPadPx, padding20Px, bottomPadPx)
             }
             categoriesContainer?.addView(headerTv)
 
             // Horizontal RecyclerView with Edge-to-Edge Bleed
             val recyclerView = RecyclerView(context).apply {
                 layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
-                setHasFixedSize(true)
+                isNestedScrollingEnabled = false
                 clipToPadding = false
                 setPadding(padding20Px, 0, padding20Px, 0)
             }
@@ -187,7 +200,7 @@ class EqualizerBottomSheetDialog(context: Context) :
                 recyclerView,
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
+                    cardRowHeightPx
                 )
             )
         }
@@ -226,10 +239,12 @@ class EqualizerBottomSheetDialog(context: Context) :
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val preset = presets[position]
             val isSelected = preset.id == selectedPresetId
+            val ctx = holder.itemView.context
 
             holder.presetNameText.text = preset.name
             holder.presetNameText.setTextColor(
-                if (isSelected) Color.parseColor("#F43F5E") else Color.parseColor("#E0E0E0")
+                if (isSelected) Color.parseColor("#F43F5E")
+                else ContextCompat.getColor(ctx, R.color.textMain)
             )
 
             holder.eqCurveView.setGains(
@@ -238,14 +253,16 @@ class EqualizerBottomSheetDialog(context: Context) :
                 accentColor = Color.parseColor("#F43F5E")
             )
 
-            val surfaceColor = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorSurface)
+            val surfaceColor = ContextCompat.getColor(ctx, R.color.glass_card_background)
             holder.cardContainer.setCardBackgroundColor(
                 if (isSelected) Color.argb(38, 244, 63, 94) else surfaceColor
             )
 
             holder.cardContainer.strokeColor =
-                if (isSelected) Color.parseColor("#F43F5E") else Color.parseColor("#33888888")
-            holder.cardContainer.strokeWidth = if (isSelected) 4 else 2
+                if (isSelected) Color.parseColor("#F43F5E")
+                else ContextCompat.getColor(ctx, R.color.dividerBackground)
+            val strokePx = (if (isSelected) 1.5f else 1f) * ctx.resources.displayMetrics.density
+            holder.cardContainer.strokeWidth = strokePx.toInt().coerceAtLeast(1)
 
             holder.cardContainer.setOnClickListener {
                 onPresetSelected(preset)

@@ -1,11 +1,15 @@
 package dev.melodify.uranophilelab.activities
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.DialogInterface
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.content.res.ColorStateList
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.core.content.ContextCompat
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.View
@@ -60,6 +64,35 @@ class ListActivity : AppCompatActivity() {
 
     private val trackQueue: MutableList<String?> = ArrayList()
     private val loadedArtistMap: HashMap<String, String> = HashMap()
+    private var pendingDownloadAction: (() -> Unit)? = null
+
+    private val requestStoragePermissionLauncher =
+        registerForActivityResult(RequestMultiplePermissions()) { result ->
+            if (result.containsValue(false)) {
+                pendingDownloadAction = null
+                Toast.makeText(this, "Storage permission is required to save downloads", Toast.LENGTH_SHORT).show()
+            } else {
+                pendingDownloadAction?.invoke()
+                pendingDownloadAction = null
+            }
+        }
+
+    private fun runWithStoragePermission(action: () -> Unit) {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R ||
+            (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED &&
+             ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED)
+        ) {
+            action()
+        } else {
+            pendingDownloadAction = action
+            requestStoragePermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.READ_EXTERNAL_STORAGE,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE
+                )
+            )
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -142,47 +175,49 @@ class ListActivity : AppCompatActivity() {
         binding?.shareIcon?.setOnClickListener(shareAction)
 
         binding?.downloadBtn?.setOnClickListener {
-            val validQueue = trackQueue.filterNotNull().filter { it.isNotBlank() && it != "<shimmer>" }
-            if (validQueue.isEmpty()) {
-                Toast.makeText(this@ListActivity, "Loading songs...", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            Toast.makeText(this@ListActivity, "Starting download for ${validQueue.size} tracks...", Toast.LENGTH_SHORT).show()
-            val idsString = validQueue.joinToString(",")
-            ApiManager(this@ListActivity).retrieveSongsByIds(idsString, object : RequestNetwork.RequestListener {
-                override fun onResponse(tag: String?, response: String?, responseHeaders: HashMap<String?, Any?>?) {
-                    try {
-                        val songResponse = Gson().fromJson(response, SongResponse::class.java)
-                        if (songResponse.success && !songResponse.data.isNullOrEmpty()) {
-                            var downloadedCount = 0
-                            val totalCount = songResponse.data.size
-                            val settingsMgr = SettingsActivity.SettingsSharedPrefManager(this@ListActivity)
-                            val downloadFormat = TrackDownloader.DownloadFormat.fromExtension(
-                                settingsMgr.downloadFormat
-                            )
-                            for (song in songResponse.data) {
-                                if (song != null) {
-                                    TrackDownloader.downloadAndEmbedMetadata(
-                                        this@ListActivity, song, downloadFormat, object : TrackDownloader.TrackDownloadListener {
-                                            override fun onStarted() {}
-                                            override fun onFinished() {
-                                                downloadedCount++
-                                                if (downloadedCount == totalCount) {
-                                                    Toast.makeText(this@ListActivity, "Downloaded $totalCount tracks!", Toast.LENGTH_SHORT).show()
+            runWithStoragePermission {
+                val validQueue = trackQueue.filterNotNull().filter { it.isNotBlank() && it != "<shimmer>" }
+                if (validQueue.isEmpty()) {
+                    Toast.makeText(this@ListActivity, "Loading songs...", Toast.LENGTH_SHORT).show()
+                    return@runWithStoragePermission
+                }
+                Toast.makeText(this@ListActivity, "Starting download for ${validQueue.size} tracks...", Toast.LENGTH_SHORT).show()
+                val idsString = validQueue.joinToString(",")
+                ApiManager(this@ListActivity).retrieveSongsByIds(idsString, object : RequestNetwork.RequestListener {
+                    override fun onResponse(tag: String?, response: String?, responseHeaders: HashMap<String?, Any?>?) {
+                        try {
+                            val songResponse = Gson().fromJson(response, SongResponse::class.java)
+                            if (songResponse.success && !songResponse.data.isNullOrEmpty()) {
+                                var downloadedCount = 0
+                                val totalCount = songResponse.data.size
+                                val settingsMgr = SettingsActivity.SettingsSharedPrefManager(this@ListActivity)
+                                val downloadFormat = TrackDownloader.DownloadFormat.fromExtension(
+                                    settingsMgr.downloadFormat
+                                )
+                                for (song in songResponse.data) {
+                                    if (song != null) {
+                                        TrackDownloader.downloadAndEmbedMetadata(
+                                            this@ListActivity, song, downloadFormat, object : TrackDownloader.TrackDownloadListener {
+                                                override fun onStarted() {}
+                                                override fun onFinished() {
+                                                    downloadedCount++
+                                                    if (downloadedCount == totalCount) {
+                                                        Toast.makeText(this@ListActivity, "Downloaded $totalCount tracks!", Toast.LENGTH_SHORT).show()
+                                                    }
                                                 }
+                                                override fun onError(errorMessage: String?) {}
                                             }
-                                            override fun onError(errorMessage: String?) {}
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
                             }
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Download error", e)
                         }
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Download error", e)
                     }
-                }
-                override fun onErrorResponse(tag: String?, message: String?) {}
-            })
+                    override fun onErrorResponse(tag: String?, message: String?) {}
+                })
+            }
         }
         val sharedPreferenceManager: SharedPreferenceManager =
             SharedPreferenceManager.getInstance(this@ListActivity)
@@ -846,10 +881,9 @@ class ListActivity : AppCompatActivity() {
                 ArtistData(
                     artist.name(), artist.id,
                     if (!aImgList.isNullOrEmpty())
-                        aImgList[aImgList.size - 1]?.url
-                            ?: "https://i.pinimg.com/564x/1d/04/a8/1d04a87b8e6cf2c3829c7af2eccf6813.jpg"
+                        aImgList[aImgList.size - 1]?.url ?: ""
                     else
-                        "https://i.pinimg.com/564x/1d/04/a8/1d04a87b8e6cf2c3829c7af2eccf6813.jpg"
+                        ""
                 )
             )
         }

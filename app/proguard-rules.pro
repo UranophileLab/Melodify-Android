@@ -19,8 +19,6 @@
 -keep class dev.melodify.uranophilelab.model.** { *; }
 -keep class dev.melodify.uranophilelab.records.** { *; }
 -keep class dev.melodify.uranophilelab.activities.ListActivity$ArtistData { *; }
--keep class dev.melodify.uranophilelab.utils.UpdateManager$GitHubRelease { *; }
--keep class dev.melodify.uranophilelab.utils.UpdateManager$GitHubRelease$Asset { *; }
 -keep class dev.melodify.uranophilelab.utils.TrackDownloader$DownloadedTrack { *; }
 -keep class dev.melodify.uranophilelab.utils.SharedPreferenceManager$** { *; }
 

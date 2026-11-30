@@ -12,8 +12,6 @@ import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -51,7 +49,6 @@ import dev.melodify.uranophilelab.utils.MiniPlayerHelper
 import dev.melodify.uranophilelab.utils.MusicPlayerManager
 import dev.melodify.uranophilelab.utils.RecommendationManager
 import dev.melodify.uranophilelab.utils.SharedPreferenceManager
-import dev.melodify.uranophilelab.utils.UpdateManager
 import dev.melodify.uranophilelab.utils.attachSnapHelper
 import me.everything.android.ui.overscroll.OverScrollDecoratorHelper
 import org.json.JSONException
@@ -59,7 +56,6 @@ import org.json.JSONObject
 import java.util.Calendar
 
 class MainActivity : AppCompatActivity() {
-    private var requestStoragePermission: ActivityResultLauncher<Array<String>>? = null
     private val TAG = "MainActivity"
     private var binding: ActivityMainBinding? = null
     private var baseApplicationClass: BaseApplicationClass? = null
@@ -197,53 +193,12 @@ class MainActivity : AppCompatActivity() {
 
         MiniPlayerHelper.initMiniPlayer(this)
 
-        UpdateManager.checkForUpdates(this)
-
         showShimmerData()
         showData()
 
         showSavedLibrariesData()
 
         askNotificationPermission()
-
-        requestStoragePermission =
-            registerForActivityResult(RequestMultiplePermissions()) { result ->
-                if (result.containsValue(false)) {
-                    Toast.makeText(this, "Storage Permission Denied", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(this, "Storage Permission Granted", Toast.LENGTH_SHORT).show()
-                }
-            }
-
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R) {
-            requestStoragePermission()
-        }
-    }
-
-    private fun requestStoragePermission() {
-        if (!checkIfStorageAccessAvailable()) {
-            requestStoragePermission?.launch(
-                arrayOf(
-                    Manifest.permission.READ_EXTERNAL_STORAGE,
-                    Manifest.permission.WRITE_EXTERNAL_STORAGE
-                )
-            )
-        }
-    }
-
-    private fun checkIfStorageAccessAvailable(): Boolean {
-        return if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
-            true
-        } else {
-            (ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.READ_EXTERNAL_STORAGE
-            ) == PackageManager.PERMISSION_GRANTED)
-                    && (ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE
-            ) == PackageManager.PERMISSION_GRANTED)
-        }
     }
 
     private fun showSavedLibrariesData() {

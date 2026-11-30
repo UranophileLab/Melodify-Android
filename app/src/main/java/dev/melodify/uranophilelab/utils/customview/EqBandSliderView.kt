@@ -6,9 +6,12 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import androidx.core.content.ContextCompat
+import dev.melodify.uranophilelab.R
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -17,6 +20,13 @@ class EqBandSliderView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
+
+    private fun dp(value: Float): Float = value * resources.displayMetrics.density
+    private fun sp95(): Float = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_SP,
+        9.5f,
+        resources.displayMetrics
+    )
 
     var bandIndex: Int = 0
     var minGain: Float = -12f
@@ -36,7 +46,7 @@ class EqBandSliderView @JvmOverloads constructor(
 
     private val centerTickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#77888888")
-        strokeWidth = 3f
+        strokeWidth = dp(1f)
         style = Paint.Style.STROKE
     }
 
@@ -51,26 +61,14 @@ class EqBandSliderView @JvmOverloads constructor(
     }
 
     private val thumbBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#121212")
-        strokeWidth = 3f
+        color = ContextCompat.getColor(context, R.color.background)
+        strokeWidth = dp(1.5f)
         style = Paint.Style.STROKE
     }
 
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
-        textSize = 21f
-        textAlign = Paint.Align.CENTER
-        isFakeBoldText = true
-    }
-
-    private val bubbleBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#F43F5E")
-        style = Paint.Style.FILL
-    }
-
-    private val bubbleTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.BLACK
-        textSize = 24f
+        textSize = sp95()
         textAlign = Paint.Align.CENTER
         isFakeBoldText = true
     }
@@ -129,7 +127,7 @@ class EqBandSliderView @JvmOverloads constructor(
         val h = height.toFloat()
         if (h <= 0) return
 
-        val padding = 24f
+        val padding = dp(12f)
         val usableH = (h - 2 * padding).coerceAtLeast(1f)
         val clampedY = (y - padding).coerceIn(0f, usableH)
 
@@ -156,7 +154,7 @@ class EqBandSliderView @JvmOverloads constructor(
         if (w <= 0 || h <= 0) return
 
         val cx = w / 2f
-        val padding = 24f
+        val padding = dp(12f)
         val usableH = (h - 2 * padding).coerceAtLeast(1f)
 
         fun gainToY(g: Float): Float {
@@ -164,7 +162,7 @@ class EqBandSliderView @JvmOverloads constructor(
             return padding + fraction * usableH
         }
 
-        val trackWidth = 12f
+        val trackWidth = dp(4f)
         // Inactive track
         rectF.set(cx - trackWidth / 2f, padding, cx + trackWidth / 2f, h - padding)
         canvas.drawRoundRect(rectF, trackWidth / 2f, trackWidth / 2f, trackPaint)
@@ -172,7 +170,8 @@ class EqBandSliderView @JvmOverloads constructor(
         val centerY = gainToY(0f)
 
         // Center tick at 0 dB
-        canvas.drawLine(cx - 16f, centerY, cx + 16f, centerY, centerTickPaint)
+        val tickHalf = dp(6f)
+        canvas.drawLine(cx - tickHalf, centerY, cx + tickHalf, centerY, centerTickPaint)
 
         // Active fill
         val thumbY = gainToY(currentGain)
@@ -185,12 +184,17 @@ class EqBandSliderView @JvmOverloads constructor(
             canvas.drawRoundRect(rectF, trackWidth / 2f, trackWidth / 2f, activeTrackPaint)
         }
 
-        // Thumb styling: neutral gray at 0 dB, accent red when changed
-        thumbPaint.color = if (isChanged && isEnabled) Color.parseColor("#F43F5E") else Color.parseColor("#999999")
+        // Thumb styling: neutral gray at 0 dB, accent red when changed or dragging
+        thumbPaint.color = if ((isChanged || isDragging) && isEnabled) {
+            Color.parseColor("#F43F5E")
+        } else {
+            Color.parseColor("#757575")
+        }
 
-        val thumbWidth = (w * 0.88f).coerceIn(38f, 62f)
-        val thumbHeight = 32f
-        val thumbTop = (thumbY - thumbHeight / 2f).coerceIn(padding / 2f, h - padding / 2f - thumbHeight)
+        val thumbWidth = (w * 0.86f).coerceIn(dp(20f), dp(32f))
+        val thumbHeight = if (isDragging && isEnabled) dp(22f) else dp(18f)
+        val thumbTop = (thumbY - thumbHeight / 2f).coerceIn(dp(2f), h - dp(2f) - thumbHeight)
+        val thumbRadius = dp(6f)
 
         rectF.set(cx - thumbWidth / 2f, thumbTop, cx + thumbWidth / 2f, thumbTop + thumbHeight)
 
@@ -198,31 +202,14 @@ class EqBandSliderView @JvmOverloads constructor(
         thumbPaint.alpha = currentAlpha
         activeTrackPaint.alpha = currentAlpha
 
-        canvas.drawRoundRect(rectF, 14f, 14f, thumbPaint)
-        canvas.drawRoundRect(rectF, 14f, 14f, thumbBorderPaint)
+        canvas.drawRoundRect(rectF, thumbRadius, thumbRadius, thumbPaint)
+        canvas.drawRoundRect(rectF, thumbRadius, thumbRadius, thumbBorderPaint)
 
         // Gain value text on thumb
         val gainInt = currentGain.roundToInt()
-        val textStr = when {
-            gainInt > 0 -> "+$gainInt"
-            else -> "$gainInt"
-        }
+        val textStr = if (gainInt > 0) "+$gainInt" else "$gainInt"
         val textY = rectF.centerY() - ((textPaint.descent() + textPaint.ascent()) / 2f)
-        textPaint.alpha = if (isEnabled) 255 else 120
+        textPaint.alpha = if (isEnabled) 255 else 140
         canvas.drawText(textStr, cx, textY, textPaint)
-
-        // Value Bubble above finger while dragging
-        if (isDragging && isEnabled) {
-            val bubbleText = if (gainInt > 0) "+$gainInt dB" else "$gainInt dB"
-            val bubbleWidth = 68f
-            val bubbleHeight = 36f
-            val bubbleTop = (thumbTop - bubbleHeight - 12f).coerceIn(0f, h - bubbleHeight)
-
-            rectF.set(cx - bubbleWidth / 2f, bubbleTop, cx + bubbleWidth / 2f, bubbleTop + bubbleHeight)
-            canvas.drawRoundRect(rectF, 12f, 12f, bubbleBgPaint)
-
-            val bubbleTextY = rectF.centerY() - ((bubbleTextPaint.descent() + bubbleTextPaint.ascent()) / 2f)
-            canvas.drawText(bubbleText, cx, bubbleTextY, bubbleTextPaint)
-        }
     }
 }

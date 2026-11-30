@@ -327,11 +327,6 @@ object AnimatedMenuHelper {
             context.startActivity(Intent(context, DownloadManagerActivity::class.java))
         }
 
-        dialogView.findViewById<View>(R.id.updates)?.setOnClickListener {
-            bottomSheetDialog.dismiss()
-            UpdateManager.checkForUpdates(context, isManualCheck = true)
-        }
-
         dialogView.findViewById<View>(R.id.about)?.setOnClickListener {
             bottomSheetDialog.dismiss()
             context.startActivity(Intent(context, AboutActivity::class.java))

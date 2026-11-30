@@ -89,14 +89,6 @@
         app:title="@string/menu_downloads" />
 
     <dev.melodify.uranophilelab.utils.customview.BottomSheetItemView
-        android:id="@+id/updates"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:src="@drawable/ic_update_24"
-        app:srcPadding="@dimen/_4sdp"
-        app:title="@string/menu_check_updates" />
-
-    <dev.melodify.uranophilelab.utils.customview.BottomSheetItemView
         android:id="@+id/about"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

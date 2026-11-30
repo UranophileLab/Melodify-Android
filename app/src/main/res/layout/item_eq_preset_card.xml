@@ -10,7 +10,7 @@
     android:stateListAnimator="@null"
     app:cardCornerRadius="14dp"
     app:cardElevation="0dp"
-    app:cardBackgroundColor="?attr/colorSurface"
+    app:cardBackgroundColor="@color/glass_card_background"
     app:strokeColor="@color/dividerBackground"
     app:strokeWidth="1dp">
 

@@ -1,13 +1,16 @@
 package dev.melodify.uranophilelab.activities
 
+import android.Manifest
 import android.app.ProgressDialog
 import android.content.ComponentName
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.content.res.ColorStateList
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -24,9 +27,11 @@ import android.widget.SeekBar
 import android.widget.SeekBar.OnSeekBarChangeListener
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
+import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import dev.melodify.uranophilelab.utils.AnimatedMenuHelper
@@ -95,6 +100,35 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
     private var currentLyricsRecyclerView: androidx.recyclerview.widget.RecyclerView? = null
     private var lastLyricItemClickedTime = 0L
     private var lastLyricsToggledTime = 0L
+    private var pendingDownloadAction: (() -> Unit)? = null
+
+    private val requestStoragePermissionLauncher =
+        registerForActivityResult(RequestMultiplePermissions()) { result ->
+            if (result.containsValue(false)) {
+                pendingDownloadAction = null
+                Toast.makeText(this, "Storage permission is required to save downloads", Toast.LENGTH_SHORT).show()
+            } else {
+                pendingDownloadAction?.invoke()
+                pendingDownloadAction = null
+            }
+        }
+
+    private fun runWithStoragePermission(action: () -> Unit) {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R ||
+            (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED &&
+             ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED)
+        ) {
+            action()
+        } else {
+            pendingDownloadAction = action
+            requestStoragePermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.READ_EXTERNAL_STORAGE,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE
+                )
+            )
+        }
+    }
 
     inner class LyricsAdapter(private val lyrics: List<Pair<Long, String>>) : androidx.recyclerview.widget.RecyclerView.Adapter<LyricsAdapter.ViewHolder>() {
         var activeIndex = -1
@@ -648,19 +682,20 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
                     )
                     return@OnClickListener
                 }
-                val progressDialog = ProgressDialog(this@MusicOverviewActivity)
-                progressDialog.setMessage("Downloading...")
-                progressDialog.setCancelable(false)
-                progressDialog.setCanceledOnTouchOutside(false)
-                val settingsMgr = SettingsActivity.SettingsSharedPrefManager(this@MusicOverviewActivity)
-                val downloadFormat = TrackDownloader.DownloadFormat.fromExtension(
-                    settingsMgr.downloadFormat
-                )
-                TrackDownloader.downloadAndEmbedMetadata(
-                    this@MusicOverviewActivity,
-                    song,
-                    downloadFormat,
-                    object : TrackDownloadListener {
+                runWithStoragePermission {
+                    val progressDialog = ProgressDialog(this@MusicOverviewActivity)
+                    progressDialog.setMessage("Downloading...")
+                    progressDialog.setCancelable(false)
+                    progressDialog.setCanceledOnTouchOutside(false)
+                    val settingsMgr = SettingsActivity.SettingsSharedPrefManager(this@MusicOverviewActivity)
+                    val downloadFormat = TrackDownloader.DownloadFormat.fromExtension(
+                        settingsMgr.downloadFormat
+                    )
+                    TrackDownloader.downloadAndEmbedMetadata(
+                        this@MusicOverviewActivity,
+                        song,
+                        downloadFormat,
+                        object : TrackDownloadListener {
                         override fun onStarted() {
                             progressDialog.show()
                         }
@@ -693,6 +728,7 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
                             alertDialogBuilder.show()
                         }
                     })
+                }
             })
 
             _binding.playbackOptions.setOnClickListener {

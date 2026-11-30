@@ -3,9 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface"
-    android:orientation="vertical"
-    android:paddingBottom="24dp">
+    android:background="@color/background"
+    android:orientation="vertical">
 
     <!-- Drag Handle -->
     <View
@@ -13,8 +12,8 @@
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="12dp"
-        android:layout_marginBottom="12dp"
-        android:background="@drawable/bottom_sheet_background"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/play_bar_background"
         android:backgroundTint="@color/gray_600" />
 
     <!-- Header Section -->
@@ -29,6 +28,8 @@
             android:layout_height="wrap_content"
             android:layout_alignParentStart="true"
             android:layout_centerVertical="true"
+            android:layout_toStartOf="@id/headerControls"
+            android:layout_marginEnd="12dp"
             android:orientation="vertical">
 
             <TextView
@@ -53,6 +54,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/headerControls"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_alignParentEnd="true"
@@ -65,13 +67,13 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="12dp"
-                android:background="?attr/selectableItemBackground"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:clickable="true"
                 android:focusable="true"
                 android:paddingHorizontal="10dp"
-                android:paddingVertical="4dp"
+                android:paddingVertical="6dp"
                 android:text="Reset"
-                android:textColor="@color/textSec"
+                android:textColor="@color/textMain"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -87,17 +89,17 @@
     <!-- 10-Band Sliders Rack Container with Live Curve Overlay -->
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="240dp"
-        android:layout_marginTop="8dp">
+        android:layout_height="220dp"
+        android:layout_marginTop="4dp">
 
         <!-- Live Frequency Curve Overlay Behind Sliders -->
         <dev.melodify.uranophilelab.utils.customview.EqCurveView
             android:id="@+id/liveCurveOverlay"
             android:layout_width="match_parent"
-            android:layout_height="200dp"
-            android:layout_marginStart="36dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="40dp"
             android:layout_marginEnd="12dp"
-            android:layout_marginTop="8dp" />
+            android:layout_marginBottom="22dp" />
 
         <!-- 10-Band Sliders Rack -->
         <LinearLayout
@@ -109,43 +111,63 @@
 
             <!-- Y-Axis Labels Column -->
             <LinearLayout
-                android:layout_width="24dp"
+                android:layout_width="28dp"
                 android:layout_height="match_parent"
-                android:layout_marginBottom="24dp"
                 android:gravity="center_horizontal"
-                android:orientation="vertical"
-                android:paddingVertical="12dp">
+                android:orientation="vertical">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="+12"
-                    android:textColor="@color/textSec"
-                    android:textSize="9.5sp" />
-
-                <View
-                    android:layout_width="1dp"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_weight="1" />
+                    android:layout_weight="1"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:paddingVertical="6dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:text="+12"
+                        android:textColor="@color/textSec"
+                        android:textSize="9.5sp" />
+
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:text="0"
+                        android:textColor="@color/textSec"
+                        android:textSize="9.5sp" />
+
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:text="-12"
+                        android:textColor="@color/textSec"
+                        android:textSize="9.5sp" />
+
+                </LinearLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="0"
+                    android:layout_height="22dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="Hz"
                     android:textColor="@color/textSec"
-                    android:textSize="9.5sp" />
-
-                <View
-                    android:layout_width="1dp"
-                    android:layout_height="0dp"
-                    android:layout_weight="1" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="-12"
-                    android:textColor="@color/textSec"
-                    android:textSize="9.5sp" />
+                    android:textSize="9sp" />
 
             </LinearLayout>
 
@@ -165,12 +187,14 @@
                     android:layout_weight="1" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="22dp"
                     android:gravity="center"
-                    android:text="31 Hz"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="31"
                     android:textColor="@color/textSec"
-                    android:textSize="10sp" />
+                    android:textSize="9.5sp" />
             </LinearLayout>
 
             <!-- Band 1: 63 Hz -->
@@ -188,12 +212,14 @@
                     android:layout_weight="1" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="22dp"
                     android:gravity="center"
-                    android:text="63 Hz"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="63"
                     android:textColor="@color/textSec"
-                    android:textSize="10sp" />
+                    android:textSize="9.5sp" />
             </LinearLayout>
 
             <!-- Band 2: 125 Hz -->
@@ -211,12 +237,14 @@
                     android:layout_weight="1" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="22dp"
                     android:gravity="center"
-                    android:text="125 Hz"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="125"
                     android:textColor="@color/textSec"
-                    android:textSize="10sp" />
+                    android:textSize="9.5sp" />
             </LinearLayout>
 
             <!-- Band 3: 250 Hz -->
@@ -234,12 +262,14 @@
                     android:layout_weight="1" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="22dp"
                     android:gravity="center"
-                    android:text="250 Hz"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="250"
                     android:textColor="@color/textSec"
-                    android:textSize="10sp" />
+                    android:textSize="9.5sp" />
             </LinearLayout>
 
             <!-- Band 4: 500 Hz -->
@@ -257,12 +287,14 @@
                     android:layout_weight="1" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="22dp"
                     android:gravity="center"
-                    android:text="500 Hz"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="500"
                     android:textColor="@color/textSec"
-                    android:textSize="10sp" />
+                    android:textSize="9.5sp" />
             </LinearLayout>
 
             <!-- Band 5: 1 kHz -->
@@ -280,12 +312,14 @@
                     android:layout_weight="1" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="22dp"
                     android:gravity="center"
-                    android:text="1 kHz"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="1k"
                     android:textColor="@color/textSec"
-                    android:textSize="10sp" />
+                    android:textSize="9.5sp" />
             </LinearLayout>
 
             <!-- Band 6: 2 kHz -->
@@ -303,12 +337,14 @@
                     android:layout_weight="1" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="22dp"
                     android:gravity="center"
-                    android:text="2 kHz"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="2k"
                     android:textColor="@color/textSec"
-                    android:textSize="10sp" />
+                    android:textSize="9.5sp" />
             </LinearLayout>
 
             <!-- Band 7: 4 kHz -->
@@ -326,12 +362,14 @@
                     android:layout_weight="1" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="22dp"
                     android:gravity="center"
-                    android:text="4 kHz"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="4k"
                     android:textColor="@color/textSec"
-                    android:textSize="10sp" />
+                    android:textSize="9.5sp" />
             </LinearLayout>
 
             <!-- Band 8: 8 kHz -->
@@ -349,12 +387,14 @@
                     android:layout_weight="1" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="22dp"
                     android:gravity="center"
-                    android:text="8 kHz"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="8k"
                     android:textColor="@color/textSec"
-                    android:textSize="10sp" />
+                    android:textSize="9.5sp" />
             </LinearLayout>
 
             <!-- Band 9: 16 kHz -->
@@ -372,12 +412,14 @@
                     android:layout_weight="1" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="22dp"
                     android:gravity="center"
-                    android:text="16 kHz"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="16k"
                     android:textColor="@color/textSec"
-                    android:textSize="10sp" />
+                    android:textSize="9.5sp" />
             </LinearLayout>
 
         </LinearLayout>
@@ -387,7 +429,7 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginVertical="12dp"
+        android:layout_marginVertical="10dp"
         android:background="@color/dividerBackground" />
 
     <!-- Active Preset Description Box -->
@@ -409,10 +451,11 @@
         <TextView
             android:id="@+id/presetDescriptionText"
             android:layout_width="match_parent"
-            android:layout_height="38dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:ellipsize="end"
             android:maxLines="2"
+            android:minLines="2"
             android:textColor="@color/textSec"
             android:textSize="12sp" />
 
@@ -423,8 +466,9 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="8dp"
-        android:fillViewport="true">
+        android:layout_marginTop="6dp"
+        android:clipToPadding="false"
+        android:paddingBottom="24dp">
 
         <LinearLayout
             android:id="@+id/presetCategoriesContainer"

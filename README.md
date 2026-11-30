@@ -31,7 +31,6 @@ Enjoy high-fidelity, ad-free music with an authentic liquid glass interface, cus
 - **Sleep Timer**: Built-in sleep timer with presets (15 to 60 minutes), custom duration input, or "End of Track" auto-pause.
 - **Interactive Home Screen Widget**: Control playback and view real-time album artwork directly from your Android home screen.
 - **Deep Link Integration**: Seamlessly open JioSaavn and Melodify song, album, artist, and playlist links directly in the app.
-- **In-App Auto Updates**: Built-in update checker to automatically notify and update the app directly from GitHub releases.
 
 ---
 
