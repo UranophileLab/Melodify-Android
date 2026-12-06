@@ -113,6 +113,7 @@ class SearchActivity : AppCompatActivity() {
             chip.chipStrokeColor = ContextCompat.getColorStateList(this, R.color.chip_stroke_color)
             chip.chipStrokeWidth = 1f
             chip.setOnClickListener {
+                addToHistory(query)
                 binding!!.edittext.setText(query)
                 binding!!.edittext.setSelection(query.length)
                 hideHistoryPanel()
@@ -228,7 +229,6 @@ class SearchActivity : AppCompatActivity() {
     }
 
     private fun showData(query: String) {
-        addToHistory(query)
         currentQuery = query
         globalSearch = null
         songSearch = null
@@ -237,11 +237,19 @@ class SearchActivity : AppCompatActivity() {
         artistsSearch = null
         showShimmerData()
 
-        if ((query.startsWith("http") || query.startsWith("www")) && query.contains("jiosaavn.com")) {
-            val intent = Intent(Intent.ACTION_VIEW, query.toUri())
-            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            intent.data = query.toUri()
-            startActivity(intent)
+        if ((query.startsWith("http", ignoreCase = true) || query.startsWith("www", ignoreCase = true)) &&
+            (query.contains("jiosaavn.com", ignoreCase = true) || query.contains("saavn.me", ignoreCase = true))
+        ) {
+            val fixedUrl = if (query.startsWith("http", ignoreCase = true)) query else "https://$query"
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, fixedUrl.toUri()).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                startActivity(intent)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to open URL: $fixedUrl", e)
+                Toast.makeText(this, "Unable to open link", Toast.LENGTH_SHORT).show()
+            }
             return
         }
 
@@ -261,30 +269,32 @@ class SearchActivity : AppCompatActivity() {
                         response: String?,
                         responseHeaders: HashMap<String?, Any?>?
                     ) {
-                        if (query != currentQuery) return
+                        if (isFinishing || isDestroyed || binding == null || query != currentQuery) return
                         lifecycleScope.launch(Dispatchers.IO) {
                             val parsed = try { Gson().fromJson(response, GlobalSearch::class.java) } catch (e: Exception) { null }
                             withContext(Dispatchers.Main) {
-                                if (query != currentQuery) return@withContext
+                                if (isFinishing || isDestroyed || binding == null || query != currentQuery) return@withContext
                                 globalSearch = parsed
                                 if (globalSearch?.success == true) {
                                     sharedPreferenceManager.setSearchResultCache(query, globalSearch)
-                                    refreshData()
                                 }
+                                refreshData()
                             }
                         }
                     }
 
                     override fun onErrorResponse(tag: String?, message: String?) {
-                        if (query != currentQuery) return
+                        if (isFinishing || isDestroyed || binding == null || query != currentQuery) return
                         lifecycleScope.launch(Dispatchers.IO) {
                             val resultOffline = sharedPreferenceManager.getSearchResult(query)
                             withContext(Dispatchers.Main) {
-                                if (query != currentQuery) return@withContext
+                                if (isFinishing || isDestroyed || binding == null || query != currentQuery) return@withContext
                                 if (resultOffline != null) {
                                     globalSearch = resultOffline
-                                    refreshData()
+                                } else {
+                                    Toast.makeText(this@SearchActivity, message ?: "Search failed", Toast.LENGTH_SHORT).show()
                                 }
+                                refreshData()
                             }
                         }
                     }
@@ -297,20 +307,22 @@ class SearchActivity : AppCompatActivity() {
                         response: String?,
                         responseHeaders: HashMap<String?, Any?>?
                     ) {
-                        if (query != currentQuery) return
+                        if (isFinishing || isDestroyed || binding == null || query != currentQuery) return
                         lifecycleScope.launch(Dispatchers.IO) {
                             val parsed = try { Gson().fromJson(response, SongSearch::class.java) } catch (e: Exception) { null }
                             withContext(Dispatchers.Main) {
-                                if (query != currentQuery) return@withContext
+                                if (isFinishing || isDestroyed || binding == null || query != currentQuery) return@withContext
                                 songSearch = parsed
-                                if (songSearch?.success == true) {
-                                    refreshData()
-                                }
+                                refreshData()
                             }
                         }
                     }
 
-                    override fun onErrorResponse(tag: String?, message: String?) {}
+                    override fun onErrorResponse(tag: String?, message: String?) {
+                        if (isFinishing || isDestroyed || binding == null || query != currentQuery) return
+                        refreshData()
+                        Toast.makeText(this@SearchActivity, message ?: "Failed to search songs", Toast.LENGTH_SHORT).show()
+                    }
                 })
             }
             R.id.chip_albums -> {
@@ -320,20 +332,22 @@ class SearchActivity : AppCompatActivity() {
                         response: String?,
                         responseHeaders: HashMap<String?, Any?>?
                     ) {
-                        if (query != currentQuery) return
+                        if (isFinishing || isDestroyed || binding == null || query != currentQuery) return
                         lifecycleScope.launch(Dispatchers.IO) {
                             val parsed = try { Gson().fromJson(response, AlbumsSearch::class.java) } catch (e: Exception) { null }
                             withContext(Dispatchers.Main) {
-                                if (query != currentQuery) return@withContext
+                                if (isFinishing || isDestroyed || binding == null || query != currentQuery) return@withContext
                                 albumsSearch = parsed
-                                if (albumsSearch?.success == true) {
-                                    refreshData()
-                                }
+                                refreshData()
                             }
                         }
                     }
 
-                    override fun onErrorResponse(tag: String?, message: String?) {}
+                    override fun onErrorResponse(tag: String?, message: String?) {
+                        if (isFinishing || isDestroyed || binding == null || query != currentQuery) return
+                        refreshData()
+                        Toast.makeText(this@SearchActivity, message ?: "Failed to search albums", Toast.LENGTH_SHORT).show()
+                    }
                 })
             }
             R.id.chip_playlists -> {
@@ -343,20 +357,22 @@ class SearchActivity : AppCompatActivity() {
                         response: String?,
                         responseHeaders: HashMap<String?, Any?>?
                     ) {
-                        if (query != currentQuery) return
+                        if (isFinishing || isDestroyed || binding == null || query != currentQuery) return
                         lifecycleScope.launch(Dispatchers.IO) {
                             val parsed = try { Gson().fromJson(response, PlaylistsSearch::class.java) } catch (e: Exception) { null }
                             withContext(Dispatchers.Main) {
-                                if (query != currentQuery) return@withContext
+                                if (isFinishing || isDestroyed || binding == null || query != currentQuery) return@withContext
                                 playlistsSearch = parsed
-                                if (playlistsSearch?.success == true) {
-                                    refreshData()
-                                }
+                                refreshData()
                             }
                         }
                     }
 
-                    override fun onErrorResponse(tag: String?, message: String?) {}
+                    override fun onErrorResponse(tag: String?, message: String?) {
+                        if (isFinishing || isDestroyed || binding == null || query != currentQuery) return
+                        refreshData()
+                        Toast.makeText(this@SearchActivity, message ?: "Failed to search playlists", Toast.LENGTH_SHORT).show()
+                    }
                 })
             }
             R.id.chip_artists -> {
@@ -366,20 +382,22 @@ class SearchActivity : AppCompatActivity() {
                         response: String?,
                         responseHeaders: HashMap<String?, Any?>?
                     ) {
-                        if (query != currentQuery) return
+                        if (isFinishing || isDestroyed || binding == null || query != currentQuery) return
                         lifecycleScope.launch(Dispatchers.IO) {
                             val parsed = try { Gson().fromJson(response, ArtistsSearch::class.java) } catch (e: Exception) { null }
                             withContext(Dispatchers.Main) {
-                                if (query != currentQuery) return@withContext
+                                if (isFinishing || isDestroyed || binding == null || query != currentQuery) return@withContext
                                 artistsSearch = parsed
-                                if (artistsSearch?.success == true) {
-                                    refreshData()
-                                }
+                                refreshData()
                             }
                         }
                     }
 
-                    override fun onErrorResponse(tag: String?, message: String?) {}
+                    override fun onErrorResponse(tag: String?, message: String?) {
+                        if (isFinishing || isDestroyed || binding == null || query != currentQuery) return
+                        refreshData()
+                        Toast.makeText(this@SearchActivity, message ?: "Failed to search artists", Toast.LENGTH_SHORT).show()
+                    }
                 })
             }
         }
@@ -425,14 +443,12 @@ class SearchActivity : AppCompatActivity() {
             val uniqueData = data.filterNotNull().distinctBy { it.id }.toMutableList()
 
             withContext(Dispatchers.Main) {
-                if (q != currentQuery) return@withContext
-                if (uniqueData.isNotEmpty()) {
-                    if (searchAdapter == null || binding?.recyclerView?.adapter == null) {
-                        searchAdapter = ActivitySearchListItemAdapter(uniqueData)
-                        binding?.recyclerView?.adapter = searchAdapter
-                    } else {
-                        searchAdapter?.updateData(uniqueData)
-                    }
+                if (isFinishing || isDestroyed || binding == null || q != currentQuery) return@withContext
+                if (searchAdapter == null || binding?.recyclerView?.adapter == null) {
+                    searchAdapter = ActivitySearchListItemAdapter(uniqueData)
+                    binding?.recyclerView?.adapter = searchAdapter
+                } else {
+                    searchAdapter?.updateData(uniqueData)
                 }
             }
         }

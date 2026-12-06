@@ -71,18 +71,20 @@ class AlbumHistoryAdapter(
         holder.itemView.findViewById<View>(R.id.favorite_item_icon)?.visibility = View.GONE
 
         holder.itemView.setOnClickListener { v ->
-            if (!item.id.isNullOrEmpty()) {
+            val currentPos = holder.bindingAdapterPosition
+            val currentItem = data.getOrNull(currentPos) ?: return@setOnClickListener
+            if (!currentItem.id.isNullOrEmpty()) {
                 val albumItem = AlbumItem(
-                    albumTitle = item.title,
-                    albumSubTitle = item.subtitle,
-                    albumCover = item.imageUrl,
-                    id = item.id,
+                    albumTitle = currentItem.title,
+                    albumSubTitle = currentItem.subtitle,
+                    albumCover = currentItem.imageUrl,
+                    id = currentItem.id,
                     type = itemType
                 )
                 val intent = Intent(v.context, ListActivity::class.java)
                     .putExtra("data", Gson().toJson(albumItem))
                     .putExtra("type", itemType)
-                    .putExtra("id", item.id)
+                    .putExtra("id", currentItem.id)
                 v.context.startActivity(intent)
             }
         }

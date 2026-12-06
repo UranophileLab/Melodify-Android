@@ -64,24 +64,27 @@ class ActivitySeeMoreListAdapter : RecyclerView.Adapter<ActivitySeeMoreListAdapt
         }
 
         holder.itemView.setOnClickListener { view ->
+            val currentPos = holder.bindingAdapterPosition
+            val currentSong = data.getOrNull(currentPos) ?: return@setOnClickListener
+            if (MusicPlayerManager.trackQueue == null) {
+                MusicPlayerManager.trackQueue = ArrayList()
+            }
             MusicPlayerManager.trackQueue?.clear()
-            var clickIndex = position
+            var clickIndex = 0
             var validIndex = 0
-            if (data != null) {
-                for (i in data.indices) {
-                    val s = data[i]
-                    if (s?.id != null && s.id != "<shimmer>") {
-                        MusicPlayerManager.trackQueue?.add(s.id)
-                        if (i == position) {
-                            clickIndex = validIndex
-                        }
-                        validIndex++
+            for (i in data.indices) {
+                val s = data[i]
+                if (s?.id != null && s.id != "<shimmer>") {
+                    MusicPlayerManager.trackQueue?.add(s.id)
+                    if (i == currentPos) {
+                        clickIndex = validIndex
                     }
+                    validIndex++
                 }
             }
             MusicPlayerManager.track_position = clickIndex
             view.context.startActivity(
-                Intent(view.context, MusicOverviewActivity::class.java).putExtra("id", song.id)
+                Intent(view.context, MusicOverviewActivity::class.java).putExtra("id", currentSong.id)
             )
         }
     }

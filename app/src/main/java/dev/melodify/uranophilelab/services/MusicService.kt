@@ -124,7 +124,10 @@ class MusicService : Service() {
                 Log.e("MusicService", "Error stopping player on task removed", e)
             }
             MusicPlayerManager.cancelNotification()
-            stopForeground(true)
+            androidx.core.app.ServiceCompat.stopForeground(
+                this,
+                androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE
+            )
             stopSelf()
         }
     }

@@ -5,7 +5,6 @@ import android.graphics.Typeface
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
@@ -21,12 +20,9 @@ import androidx.core.net.toUri
 class UserCreatedSongsListAdapter(private val data: MutableList<Library.Songs?>) :
     RecyclerView.Adapter<UserCreatedSongsListAdapter.ViewHolder?>() {
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val _v = View.inflate(parent.context, R.layout.activity_list_song_item, null)
-        _v.layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        return ViewHolder(_v)
+        val v = android.view.LayoutInflater.from(parent.context)
+            .inflate(R.layout.activity_list_song_item, parent, false)
+        return ViewHolder(v)
     }
 
     override fun getItemCount(): Int {

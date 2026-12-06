@@ -19,15 +19,17 @@ import com.paginate.Paginate
 class SeeMoreActivity : AppCompatActivity() {
     private var binding: ActivitySeeMoreBinding? = null
     private var totalItems = 0
+    private var loadedCount = 0
     private var currentPage = 0
     private var isLoading = false
+    private var hasMoreItems = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivitySeeMoreBinding.inflate(layoutInflater)
         setContentView(binding!!.root)
         MiniPlayerHelper.initMiniPlayer(this)
-        
+
         binding!!.recyclerView.layoutManager = LinearLayoutManager(this)
 
         // Set adapter before Paginate initialization to avoid "Adapter needs to be set!" exception
@@ -44,9 +46,7 @@ class SeeMoreActivity : AppCompatActivity() {
             }
 
             override fun hasLoadedAllItems(): Boolean {
-                if (totalItems == 0) return false
-                // Check if we have loaded all items (assuming 10 items per page)
-                return (currentPage + 1) * 10 >= totalItems
+                return !hasMoreItems
             }
         }
 
@@ -61,18 +61,18 @@ class SeeMoreActivity : AppCompatActivity() {
             finish()
             return
         }
-        
+
         binding!!.toolbarText.text = extras.getString("artist_name")
         artistId = extras.getString("id")
         val type = extras.getString("type", ActivitySeeMoreListAdapter.Mode.TOP_SONGS.name)
         mode = ActivitySeeMoreListAdapter.Mode.valueOf(type!!)
-        
+
         binding!!.recyclerView.adapter = if (mode == ActivitySeeMoreListAdapter.Mode.TOP_SONGS) {
             activitySeeMoreListAdapter
         } else {
             activitySeeMoreAlbumListAdapter
         }
-        
+
         requestDataFirst()
     }
 
@@ -84,7 +84,7 @@ class SeeMoreActivity : AppCompatActivity() {
     private fun requestDataFirst() {
         if (isLoading) return
         isLoading = true
-        
+
         val apiManager = ApiManager(this)
         if (mode == ActivitySeeMoreListAdapter.Mode.TOP_SONGS) {
             apiManager.retrieveArtistSongs(
@@ -99,19 +99,34 @@ class SeeMoreActivity : AppCompatActivity() {
                         responseHeaders: HashMap<String?, Any?>?
                     ) {
                         isLoading = false
-                        val artistAllSongs = Gson().fromJson(response, ArtistAllSongs::class.java)
-                        if (!artistAllSongs.success) {
-                            finish()
-                            return
+                        if (isFinishing || isDestroyed || binding == null) return
+                        try {
+                            val artistAllSongs = Gson().fromJson(response, ArtistAllSongs::class.java)
+                            if (artistAllSongs?.success != true) {
+                                hasMoreItems = false
+                                finish()
+                                return
+                            }
+                            val data = artistAllSongs.data ?: run {
+                                hasMoreItems = false
+                                return
+                            }
+                            val items = data.songs ?: mutableListOf()
+                            currentPage = 0
+                            totalItems = data.total
+                            loadedCount = items.size
+                            hasMoreItems = items.isNotEmpty() && (totalItems == 0 || loadedCount < totalItems)
+                            activitySeeMoreListAdapter.addAll(items)
+                        } catch (e: Exception) {
+                            hasMoreItems = false
+                            Toast.makeText(this@SeeMoreActivity, "Failed to parse songs", Toast.LENGTH_SHORT).show()
                         }
-                        val data = artistAllSongs.data ?: return
-                        currentPage = 0
-                        totalItems = data.total
-                        activitySeeMoreListAdapter.addAll(data.songs ?: mutableListOf())
                     }
 
                     override fun onErrorResponse(tag: String?, message: String?) {
                         isLoading = false
+                        hasMoreItems = false
+                        if (isFinishing || isDestroyed) return
                         Toast.makeText(this@SeeMoreActivity, message, Toast.LENGTH_SHORT).show()
                     }
                 })
@@ -123,19 +138,34 @@ class SeeMoreActivity : AppCompatActivity() {
                     responseHeaders: HashMap<String?, Any?>?
                 ) {
                     isLoading = false
-                    val artistAllAlbum = Gson().fromJson(response, ArtistAllAlbum::class.java)
-                    if (!artistAllAlbum.success) {
-                        finish()
-                        return
+                    if (isFinishing || isDestroyed || binding == null) return
+                    try {
+                        val artistAllAlbum = Gson().fromJson(response, ArtistAllAlbum::class.java)
+                        if (artistAllAlbum?.success != true) {
+                            hasMoreItems = false
+                            finish()
+                            return
+                        }
+                        val data = artistAllAlbum.data ?: run {
+                            hasMoreItems = false
+                            return
+                        }
+                        val items = data.albums ?: mutableListOf()
+                        currentPage = 0
+                        totalItems = data.total
+                        loadedCount = items.size
+                        hasMoreItems = items.isNotEmpty() && (totalItems == 0 || loadedCount < totalItems)
+                        activitySeeMoreAlbumListAdapter.addAll(items)
+                    } catch (e: Exception) {
+                        hasMoreItems = false
+                        Toast.makeText(this@SeeMoreActivity, "Failed to parse albums", Toast.LENGTH_SHORT).show()
                     }
-                    val data = artistAllAlbum.data ?: return
-                    currentPage = 0
-                    totalItems = data.total
-                    activitySeeMoreAlbumListAdapter.addAll(data.albums ?: mutableListOf())
                 }
 
                 override fun onErrorResponse(tag: String?, message: String?) {
                     isLoading = false
+                    hasMoreItems = false
+                    if (isFinishing || isDestroyed) return
                     Toast.makeText(this@SeeMoreActivity, message, Toast.LENGTH_SHORT).show()
                 }
             })
@@ -143,9 +173,9 @@ class SeeMoreActivity : AppCompatActivity() {
     }
 
     private fun requestDataNext() {
-        if (isLoading) return
+        if (isLoading || !hasMoreItems) return
         isLoading = true
-        
+
         val nextPage = currentPage + 1
         val apiManager = ApiManager(this)
         if (mode == ActivitySeeMoreListAdapter.Mode.TOP_SONGS) {
@@ -161,15 +191,28 @@ class SeeMoreActivity : AppCompatActivity() {
                         responseHeaders: HashMap<String?, Any?>?
                     ) {
                         isLoading = false
-                        val artistAllSongs = Gson().fromJson(response, ArtistAllSongs::class.java)
-                        if (!artistAllSongs.success) return
-                        val data = artistAllSongs.data ?: return
-                        currentPage = nextPage
-                        activitySeeMoreListAdapter.addAll(data.songs ?: mutableListOf())
+                        if (isFinishing || isDestroyed || binding == null) return
+                        try {
+                            val artistAllSongs = Gson().fromJson(response, ArtistAllSongs::class.java)
+                            val data = if (artistAllSongs?.success == true) artistAllSongs.data else null
+                            val items = data?.songs ?: mutableListOf()
+                            if (items.isEmpty()) {
+                                hasMoreItems = false
+                                return
+                            }
+                            currentPage = nextPage
+                            loadedCount += items.size
+                            hasMoreItems = totalItems == 0 || loadedCount < totalItems
+                            activitySeeMoreListAdapter.addAll(items)
+                        } catch (e: Exception) {
+                            hasMoreItems = false
+                        }
                     }
 
                     override fun onErrorResponse(tag: String?, message: String?) {
                         isLoading = false
+                        hasMoreItems = false
+                        if (isFinishing || isDestroyed) return
                         Toast.makeText(this@SeeMoreActivity, message, Toast.LENGTH_SHORT).show()
                     }
                 })
@@ -184,15 +227,28 @@ class SeeMoreActivity : AppCompatActivity() {
                         responseHeaders: HashMap<String?, Any?>?
                     ) {
                         isLoading = false
-                        val artistAllAlbum = Gson().fromJson(response, ArtistAllAlbum::class.java)
-                        if (!artistAllAlbum.success) return
-                        val data = artistAllAlbum.data ?: return
-                        currentPage = nextPage
-                        activitySeeMoreAlbumListAdapter.addAll(data.albums ?: mutableListOf())
+                        if (isFinishing || isDestroyed || binding == null) return
+                        try {
+                            val artistAllAlbum = Gson().fromJson(response, ArtistAllAlbum::class.java)
+                            val data = if (artistAllAlbum?.success == true) artistAllAlbum.data else null
+                            val items = data?.albums ?: mutableListOf()
+                            if (items.isEmpty()) {
+                                hasMoreItems = false
+                                return
+                            }
+                            currentPage = nextPage
+                            loadedCount += items.size
+                            hasMoreItems = totalItems == 0 || loadedCount < totalItems
+                            activitySeeMoreAlbumListAdapter.addAll(items)
+                        } catch (e: Exception) {
+                            hasMoreItems = false
+                        }
                     }
 
                     override fun onErrorResponse(tag: String?, message: String?) {
                         isLoading = false
+                        hasMoreItems = false
+                        if (isFinishing || isDestroyed) return
                         Toast.makeText(this@SeeMoreActivity, message, Toast.LENGTH_SHORT).show()
                     }
                 })

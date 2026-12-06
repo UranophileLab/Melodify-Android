@@ -40,7 +40,8 @@ class QueueSongsAdapter(
                 target: RecyclerView.ViewHolder
             ): Boolean {
                 val from = viewHolder.bindingAdapterPosition
-                val to   = target.bindingAdapterPosition
+                val to = target.bindingAdapterPosition
+                if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) return false
                 if (dragFrom == -1) dragFrom = from
                 dragTo = to
                 HapticUtil.tick(recyclerView)
@@ -87,11 +88,8 @@ class QueueSongsAdapter(
     // ─────────────────────────────────────────────────────────────────────────
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val view = View.inflate(parent.context, R.layout.activity_list_song_item, null)
-        view.layoutParams = ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
+        val view = android.view.LayoutInflater.from(parent.context)
+            .inflate(R.layout.activity_list_song_item, parent, false)
         return ViewHolder(view)
     }
 
@@ -139,13 +137,13 @@ class QueueSongsAdapter(
         moreIcon.setOnClickListener {
             HapticUtil.tap(it)
             val pos = holder.bindingAdapterPosition
-            if (pos != RecyclerView.NO_ID.toInt()) onRemoveClick(pos)
+            if (pos != RecyclerView.NO_POSITION) onRemoveClick(pos)
         }
-        
+
         holder.itemView.setOnClickListener {
             HapticUtil.tap(it)
             val pos = holder.bindingAdapterPosition
-            if (pos != RecyclerView.NO_ID.toInt()) onSongClick(pos)
+            if (pos != RecyclerView.NO_POSITION) onSongClick(pos)
         }
     }
 

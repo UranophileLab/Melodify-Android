@@ -2,6 +2,7 @@ package dev.melodify.uranophilelab.adapters
 
 import android.content.Intent
 import android.util.Log
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -20,16 +21,9 @@ import dev.melodify.uranophilelab.utils.MusicPlayerManager
 class ActivityMainPopularSongs(private val data: MutableList<AlbumItem?>) :
     RecyclerView.Adapter<ActivityMainPopularSongs.ViewHolder?>() {
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val _v = View.inflate(
-            parent.context,
-            if (viewType == 0) R.layout.activity_main_songs_item else R.layout.songs_item_shimmer,
-            null
-        )
-        _v.layoutParams = ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        return ViewHolder(_v)
+        val layoutRes = if (viewType == 0) R.layout.activity_main_songs_item else R.layout.songs_item_shimmer
+        val v = LayoutInflater.from(parent.context).inflate(layoutRes, parent, false)
+        return ViewHolder(v)
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
@@ -55,37 +49,43 @@ class ActivityMainPopularSongs(private val data: MutableList<AlbumItem?>) :
 
         holder.itemView.findViewById<View?>(R.id.more)?.setOnClickListener { v ->
             HapticUtil.tap(v)
-            val songId = item.id ?: return@setOnClickListener
+            val currentPos = holder.bindingAdapterPosition
+            val currentItem = data.getOrNull(currentPos) ?: return@setOnClickListener
+            val songId = currentItem.id ?: return@setOnClickListener
             AnimatedMenuHelper.showAnimatedSongMenu(
                 context = v.context,
                 songId = songId,
-                title = item.albumTitle() ?: "",
-                artist = item.albumSubTitle() ?: "",
-                coverUrl = item.albumCover ?: ""
+                title = currentItem.albumTitle(),
+                artist = currentItem.albumSubTitle(),
+                coverUrl = currentItem.albumCover ?: ""
             )
         }
 
         holder.itemView.setOnClickListener { v: View? ->
             HapticUtil.tap(v)
+            val currentPos = holder.bindingAdapterPosition
+            val currentItem = data.getOrNull(currentPos) ?: return@setOnClickListener
             MusicPlayerManager.trackQueue?.clear()
             Log.d(
                 "AdapterDebug",
-                "Click at pos: " + position + ". Populating queue with " + data.size + " items."
+                "Click at pos: $currentPos. Populating queue with ${data.size} items."
             )
+            var clickIndex = 0
+            var validIndex = 0
             for (i in data.indices) {
                 val songItem = data[i] ?: continue
                 val id = songItem.id
-                Log.d(
-                    "AdapterDebug",
-                    "Queue[" + i + "]: " + id + " - " + songItem.albumTitle()
-                )
-                MusicPlayerManager.trackQueue?.add(id)
+                if (!id.isNullOrBlank() && id != "<shimmer>") {
+                    MusicPlayerManager.trackQueue?.add(id)
+                    if (i == currentPos) clickIndex = validIndex
+                    validIndex++
+                }
             }
-            MusicPlayerManager.track_position = position
+            MusicPlayerManager.track_position = clickIndex
             v?.context?.startActivity(
                 Intent(v.context, MusicOverviewActivity::class.java).putExtra(
                     "id",
-                    item.id
+                    currentItem.id
                 )
             )
         }

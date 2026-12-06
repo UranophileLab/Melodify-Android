@@ -108,7 +108,10 @@ class SettingsActivity : AppCompatActivity() {
                 .setTitle("Clear Cache")
                 .setMessage("Are you sure you want to clear the cache?")
                 .setPositiveButton("Yes") { _: DialogInterface?, _: Int ->
-                    sharedPreferenceManager.clearOldPrefsAsync(this@SettingsActivity, null)
+                    sharedPreferenceManager.clearApiCache(this@SettingsActivity) {
+                        Toast.makeText(this@SettingsActivity, "Cache cleared", Toast.LENGTH_SHORT).show()
+                    }
+                    MusicPlayerManager.clearAudioCache()
                 }
                 .setNegativeButton("No", null)
                 .show()

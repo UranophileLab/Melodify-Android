@@ -76,19 +76,19 @@ class SongHistoryAdapter(
             favIcon.visibility = if (isFav) View.VISIBLE else View.GONE
             favIcon.setImageResource(R.drawable.favorite_24px)
             favIcon.setOnClickListener {
-                if (songId.isNullOrEmpty()) return@setOnClickListener
-                val newFavState = prefs.toggleFavorite(item)
+                val currentPos = holder.bindingAdapterPosition
+                val currentItem = data.getOrNull(currentPos) ?: return@setOnClickListener
+                val currentSongId = currentItem.id
+                if (currentSongId.isNullOrEmpty()) return@setOnClickListener
+                val newFavState = prefs.toggleFavorite(currentItem)
                 if (newFavState) {
-                    ListeningEventTracker.onTrackLiked(songId)
+                    ListeningEventTracker.onTrackLiked(currentSongId)
                 }
                 if (isFavoritesMode && !newFavState) {
-                    val currentPos = holder.bindingAdapterPosition
-                    if (currentPos in data.indices) {
-                        data.removeAt(currentPos)
-                        notifyItemRemoved(currentPos)
-                        notifyItemRangeChanged(currentPos, data.size - currentPos)
-                        onItemRemovedListener?.invoke()
-                    }
+                    data.removeAt(currentPos)
+                    notifyItemRemoved(currentPos)
+                    notifyItemRangeChanged(currentPos, data.size - currentPos)
+                    onItemRemovedListener?.invoke()
                 } else {
                     favIcon.visibility = if (newFavState) View.VISIBLE else View.GONE
                 }
@@ -96,9 +96,11 @@ class SongHistoryAdapter(
         }
 
         holder.itemView.setOnClickListener { v ->
-            if (!item.id.isNullOrEmpty()) {
+            val currentPos = holder.bindingAdapterPosition
+            val currentItem = data.getOrNull(currentPos) ?: return@setOnClickListener
+            if (!currentItem.id.isNullOrEmpty()) {
                 val intent = Intent(v.context, MusicOverviewActivity::class.java)
-                    .putExtra("id", item.id)
+                    .putExtra("id", currentItem.id)
                 v.context.startActivity(intent)
             }
         }

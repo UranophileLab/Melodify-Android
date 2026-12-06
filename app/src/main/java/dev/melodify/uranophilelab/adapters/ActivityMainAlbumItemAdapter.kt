@@ -22,16 +22,9 @@ class ActivityMainAlbumItemAdapter(private val data: MutableList<AlbumItem?>) :
         parent: ViewGroup,
         viewType: Int
     ): ActivityMainAlbumItemAdapterViewHolder {
-        val _v = View.inflate(
-            parent.context,
-            if (viewType == 0) R.layout.activity_main_songs_item else R.layout.songs_item_shimmer,
-            null
-        )
-        _v.layoutParams = ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        return ActivityMainAlbumItemAdapterViewHolder(_v)
+        val layoutRes = if (viewType == 0) R.layout.activity_main_songs_item else R.layout.songs_item_shimmer
+        val v = android.view.LayoutInflater.from(parent.context).inflate(layoutRes, parent, false)
+        return ActivityMainAlbumItemAdapterViewHolder(v)
     }
 
     override fun onBindViewHolder(holder: ActivityMainAlbumItemAdapterViewHolder, position: Int) {
@@ -56,15 +49,17 @@ class ActivityMainAlbumItemAdapter(private val data: MutableList<AlbumItem?>) :
         }
 
         holder.itemView.findViewById<View?>(R.id.more)?.setOnClickListener { v ->
+            val currentPos = holder.bindingAdapterPosition
+            val albumItem = data.getOrNull(currentPos) ?: return@setOnClickListener
             AnimatedMenuHelper.showAnimatedAlbumMenu(
                 context = v.context,
-                albumItem = item
+                albumItem = albumItem
             )
         }
 
         holder.itemView.setOnClickListener { v: View? ->
-            val albumItem = if (position in 0 until data.size) data[position] else null
-            if (albumItem == null) return@setOnClickListener
+            val currentPos = holder.bindingAdapterPosition
+            val albumItem = data.getOrNull(currentPos) ?: return@setOnClickListener
             v?.context?.startActivity(
                 Intent(v.context, ListActivity::class.java)
                     .putExtra("data", Gson().toJson(albumItem))

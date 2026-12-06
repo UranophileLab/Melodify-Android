@@ -119,6 +119,12 @@ object SleepTimerManager {
         }
     }
 
+    fun finishEndOfTrackNow(): Boolean {
+        if (!isTimerActive || !isEndOfTrack) return false
+        triggerFinish()
+        return true
+    }
+
     private fun triggerFinish() {
         handler.removeCallbacks(tickRunnable)
         isTimerActive = false

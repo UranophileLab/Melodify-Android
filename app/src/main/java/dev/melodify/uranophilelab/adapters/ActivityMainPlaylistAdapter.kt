@@ -6,7 +6,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.facebook.shimmer.ShimmerFrameLayout
@@ -21,16 +20,9 @@ import dev.melodify.uranophilelab.utils.AnimatedMenuHelper
 class ActivityMainPlaylistAdapter(private val data: MutableList<AlbumItem?>) :
     RecyclerView.Adapter<PlaylistAdapterViewHolder?>() {
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PlaylistAdapterViewHolder {
-        val _v = LayoutInflater.from(parent.context).inflate(
-            if (viewType == 0) R.layout.activity_main_playlist_item else R.layout.main_playlist_item_shimmer,
-            null,
-            false
-        )
-        _v.layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        return PlaylistAdapterViewHolder(_v)
+        val layoutRes = if (viewType == 0) R.layout.activity_main_playlist_item else R.layout.main_playlist_item_shimmer
+        val v = LayoutInflater.from(parent.context).inflate(layoutRes, parent, false)
+        return PlaylistAdapterViewHolder(v)
     }
 
     override fun getItemCount(): Int {
@@ -53,19 +45,22 @@ class ActivityMainPlaylistAdapter(private val data: MutableList<AlbumItem?>) :
         }
 
         holder.itemView.findViewById<View?>(R.id.more)?.setOnClickListener { v ->
+            val currentPos = holder.bindingAdapterPosition
+            val playlistItem = data.getOrNull(currentPos) ?: return@setOnClickListener
             AnimatedMenuHelper.showAnimatedAlbumMenu(
                 context = v.context,
-                albumItem = item
+                albumItem = playlistItem
             )
         }
 
         holder.itemView.setOnClickListener { v: View? ->
-            val playlistItem = data[position] ?: return@setOnClickListener
+            val currentPos = holder.bindingAdapterPosition
+            val playlistItem = data.getOrNull(currentPos) ?: return@setOnClickListener
             v?.context?.startActivity(
-                Intent(v.context, ListActivity::class.java).putExtra(
-                    "data",
-                    Gson().toJson(playlistItem)
-                )
+                Intent(v.context, ListActivity::class.java)
+                    .putExtra("data", Gson().toJson(playlistItem))
+                    .putExtra("type", "playlist")
+                    .putExtra("id", playlistItem.id)
             )
         }
     }

@@ -32,6 +32,7 @@ class HistoryActivity : AppCompatActivity() {
     private var songAdapter: SongHistoryAdapter? = null
     private var albumAdapter: AlbumHistoryAdapter? = null
     private var playlistAdapter: AlbumHistoryAdapter? = null
+    private var isUpdatingChip = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -158,8 +159,10 @@ class HistoryActivity : AppCompatActivity() {
         val hasPlaylists = playlistHistoryList.isNotEmpty()
 
         val checkedChipId = binding.chipGroup.checkedChipId
-        if (checkedChipId == View.NO_ID) {
+        if (checkedChipId == View.NO_ID && !isUpdatingChip) {
+            isUpdatingChip = true
             binding.chipAll.isChecked = true
+            isUpdatingChip = false
         }
 
         val effectiveChipId = if (checkedChipId == View.NO_ID) R.id.chip_all else checkedChipId
@@ -190,8 +193,11 @@ class HistoryActivity : AppCompatActivity() {
 
     private fun setupChipFilter() {
         binding.chipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (isUpdatingChip) return@setOnCheckedStateChangeListener
             if (checkedIds.isEmpty()) {
+                isUpdatingChip = true
                 binding.chipAll.isChecked = true
+                isUpdatingChip = false
             }
             updateEmptyState()
         }

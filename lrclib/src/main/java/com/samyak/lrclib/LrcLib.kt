@@ -45,7 +45,6 @@ object LrcLib {
             parameter("artist_name", artist)
             if (album != null) parameter("album_name", album)
         }.body<List<Track>>()
-        .filter { it.syncedLyrics != null }
 
     suspend fun getLyrics(
         title: String,
@@ -53,7 +52,7 @@ object LrcLib {
         duration: Int,
         album: String? = null,
     ) = runCatching {
-        val tracks = queryLyrics(artist, title, album)
+        val tracks = queryLyrics(artist, title, album).filter { it.syncedLyrics != null }
 
         val res = tracks.bestMatchingFor(duration)?.syncedLyrics?.let(LrcLib::Lyrics)
         if (res != null) {
@@ -109,7 +108,6 @@ object LrcLib {
                 runCatching {
                     val timestampRegex = Regex("""^\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?](.*)""")
                     buildMap {
-                        put(0L, "")
                         text.trim().lines().forEach { line ->
                             val trimmed = line.trim()
                             val match = timestampRegex.find(trimmed)

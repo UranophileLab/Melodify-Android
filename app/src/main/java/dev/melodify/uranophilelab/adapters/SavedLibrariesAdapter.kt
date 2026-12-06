@@ -4,7 +4,6 @@ import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.google.gson.Gson
@@ -20,12 +19,9 @@ import android.widget.Toast
 class SavedLibrariesAdapter(private val data: MutableList<Library?>) :
     RecyclerView.Adapter<SavedLibrariesAdapter.ViewHolder>() {
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val _v = View.inflate(parent.context, R.layout.activity_list_song_item, null)
-        _v.layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        return ViewHolder(_v)
+        val v = android.view.LayoutInflater.from(parent.context)
+            .inflate(R.layout.activity_list_song_item, parent, false)
+        return ViewHolder(v)
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
@@ -58,15 +54,17 @@ class SavedLibrariesAdapter(private val data: MutableList<Library?>) :
         // 3-dots more menu
         val moreIcon = holder.itemView.findViewById<ImageView>(R.id.more)
         moreIcon?.setOnClickListener { v ->
+            val currentPos = holder.bindingAdapterPosition
+            val currentLib = data.getOrNull(currentPos) ?: return@setOnClickListener
             val popup = androidx.appcompat.widget.PopupMenu(v.context, v)
             popup.menu.add("Play All")
-            if (library.isCreatedByUser && library.id != "liked_songs") {
+            if (currentLib.isCreatedByUser && currentLib.id != "liked_songs") {
                 popup.menu.add("Delete Playlist")
             }
             popup.setOnMenuItemClickListener { menuItem ->
                 when (menuItem.title) {
                     "Play All" -> {
-                        val songIds = library.songs?.mapNotNull { it?.id } ?: emptyList()
+                        val songIds = currentLib.songs?.mapNotNull { it?.id } ?: emptyList()
                         if (songIds.isNotEmpty()) {
                             MusicPlayerManager.trackQueue = ArrayList(songIds)
                             MusicPlayerManager.track_position = 0
@@ -79,18 +77,18 @@ class SavedLibrariesAdapter(private val data: MutableList<Library?>) :
                         true
                     }
                     "Delete Playlist" -> {
-                        val currentPos = holder.bindingAdapterPosition
-                        if (currentPos >= 0 && currentPos < data.size) {
+                        val posNow = holder.bindingAdapterPosition
+                        if (posNow >= 0 && posNow < data.size) {
                             val prefs = dev.melodify.uranophilelab.utils.SharedPreferenceManager.getInstance(v.context)
                             val saved = prefs.savedLibrariesData
                             val lists = saved?.lists ?: mutableListOf()
-                            val idx = lists.indexOfFirst { it?.id == library.id }
+                            val idx = lists.indexOfFirst { it?.id == currentLib.id }
                             if (idx >= 0) {
                                 prefs.removeLibraryFromSavedLibraries(idx)
                             }
-                            data.removeAt(currentPos)
-                            notifyItemRemoved(currentPos)
-                            notifyItemRangeChanged(currentPos, data.size - currentPos)
+                            data.removeAt(posNow)
+                            notifyItemRemoved(posNow)
+                            notifyItemRangeChanged(posNow, data.size - posNow)
                             Toast.makeText(v.context, "Playlist deleted", Toast.LENGTH_SHORT).show()
                         }
                         true
@@ -102,17 +100,21 @@ class SavedLibrariesAdapter(private val data: MutableList<Library?>) :
         }
 
         holder.itemView.setOnClickListener(View.OnClickListener { v: View? ->
+            val currentPos = holder.bindingAdapterPosition
+            val currentLib = data.getOrNull(currentPos) ?: return@OnClickListener
+            val currentCoverUrl = currentLib.songs?.firstOrNull { !it?.image.isNullOrBlank() && it?.image != "<shimmer>" }?.image
+                ?: currentLib.image?.takeIf { it.isNotBlank() && it != "<shimmer>" }
             val context = v?.context ?: return@OnClickListener
             val albumItem = AlbumItem(
-                library.name,
-                library.description,
-                coverUrl,
-                library.id
+                currentLib.name,
+                currentLib.description,
+                currentCoverUrl,
+                currentLib.id
             )
-            if (library.isCreatedByUser) {
+            if (currentLib.isCreatedByUser) {
                 context.startActivity(
                     Intent(context, ListActivity::class.java)
-                        .putExtra("id", library.id)
+                        .putExtra("id", currentLib.id)
                         .putExtra("data", Gson().toJson(albumItem))
                         .putExtra("type", "playlist")
                         .putExtra("createdByUser", true)
@@ -122,8 +124,8 @@ class SavedLibrariesAdapter(private val data: MutableList<Library?>) :
             context.startActivity(
                 Intent(context, ListActivity::class.java)
                     .putExtra("data", Gson().toJson(albumItem))
-                    .putExtra("type", if (library.isAlbum) "album" else "playlist")
-                    .putExtra("id", library.id)
+                    .putExtra("type", if (currentLib.isAlbum) "album" else "playlist")
+                    .putExtra("id", currentLib.id)
             )
         })
     }

@@ -129,17 +129,23 @@ class ActivityListSongsItemAdapter(private val data: MutableList<Song>) :
         if (moreIcon != null) {
             moreIcon.setOnClickListener { v ->
                 HapticUtil.tap(v)
-                val songId = song.id ?: return@setOnClickListener
-                val primaryArtist = if (artistsList.isNotEmpty()) artistsList[0]?.name() ?: "" else ""
+                val adapterPos = holder.bindingAdapterPosition
+                val currentSong = data.getOrNull(adapterPos) ?: return@setOnClickListener
+                val currentSongId = currentSong.id ?: return@setOnClickListener
+                val currentArtistsList = currentSong.artists?.all.orEmpty()
+                val primaryArtist = if (currentArtistsList.isNotEmpty()) currentArtistsList[0]?.name() ?: "" else ""
+                val currentImages = currentSong.image
+                val currentImgUrl = if (currentImages.isNullOrEmpty()) "" else currentImages[currentImages.size - 1]?.url ?: ""
                 AnimatedMenuHelper.showAnimatedSongMenu(
                     context = v.context,
-                    songId = songId,
-                    title = song.name(),
+                    songId = currentSongId,
+                    title = currentSong.name(),
                     artist = primaryArtist,
-                    coverUrl = imgUrl,
-                    albumId = song.album?.id,
+                    coverUrl = currentImgUrl,
+                    albumId = currentSong.album?.id,
                     onFavoriteToggled = { _ ->
-                        notifyItemChanged(holder.bindingAdapterPosition)
+                        val posNow = holder.bindingAdapterPosition
+                        if (posNow != RecyclerView.NO_POSITION) notifyItemChanged(posNow)
                     }
                 )
             }
@@ -147,10 +153,14 @@ class ActivityListSongsItemAdapter(private val data: MutableList<Song>) :
 
         holder.itemView.setOnClickListener { view: View ->
             HapticUtil.tap(view)
+            val adapterPos = holder.bindingAdapterPosition
+            val currentSong = data.getOrNull(adapterPos) ?: return@setOnClickListener
+            if (MusicPlayerManager.trackQueue == null) {
+                MusicPlayerManager.trackQueue = ArrayList()
+            }
             MusicPlayerManager.trackQueue?.clear()
             var clickIndex = 0
             var validIndex = 0
-            val adapterPos = holder.bindingAdapterPosition
             for (i in data.indices) {
                 val id = data[i].id
                 if (id != null && id != "<shimmer>") {
@@ -165,7 +175,7 @@ class ActivityListSongsItemAdapter(private val data: MutableList<Song>) :
             holder.itemView.context.startActivity(
                 Intent(view.context, MusicOverviewActivity::class.java).putExtra(
                     "id",
-                    song.id
+                    currentSong.id
                 )
             )
         }

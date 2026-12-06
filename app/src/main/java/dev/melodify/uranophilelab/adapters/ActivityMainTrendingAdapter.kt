@@ -51,37 +51,41 @@ class ActivityMainTrendingAdapter(private val data: List<AlbumItem?>) :
         }
 
         holder.itemView.findViewById<View?>(R.id.more)?.setOnClickListener { v ->
-            if (item.type == "song") {
+            val currentPos = holder.bindingAdapterPosition
+            val currentItem = data.getOrNull(currentPos) ?: return@setOnClickListener
+            if (currentItem.type == "song") {
                 AnimatedMenuHelper.showAnimatedSongMenu(
                     context = v.context,
-                    songId = item.id ?: "",
-                    title = item.albumTitle() ?: "",
-                    artist = item.albumSubTitle() ?: "",
-                    coverUrl = item.albumCover ?: ""
+                    songId = currentItem.id ?: "",
+                    title = currentItem.albumTitle(),
+                    artist = currentItem.albumSubTitle(),
+                    coverUrl = currentItem.albumCover ?: ""
                 )
             } else {
                 AnimatedMenuHelper.showAnimatedAlbumMenu(
                     context = v.context,
-                    albumItem = item
+                    albumItem = currentItem
                 )
             }
         }
 
         holder.itemView.setOnClickListener { view ->
+            val currentPos = holder.bindingAdapterPosition
+            val currentItem = data.getOrNull(currentPos) ?: return@setOnClickListener
             val context = view.context
-            if (!item.id.isNullOrBlank()) {
-                if (item.type == "song") {
-                    MusicPlayerManager.trackQueue = arrayListOf(item.id)
+            if (!currentItem.id.isNullOrBlank()) {
+                if (currentItem.type == "song") {
+                    MusicPlayerManager.trackQueue = arrayListOf(currentItem.id)
                     MusicPlayerManager.track_position = 0
                     val intent = Intent(context, MusicOverviewActivity::class.java).apply {
-                        putExtra("id", item.id)
+                        putExtra("id", currentItem.id)
                     }
                     context.startActivity(intent)
                 } else {
                     val intent = Intent(context, ListActivity::class.java).apply {
-                        putExtra("data", Gson().toJson(item))
-                        putExtra("id", item.id)
-                        putExtra("type", if (item.type == "playlist") "playlist" else "album")
+                        putExtra("data", Gson().toJson(currentItem))
+                        putExtra("id", currentItem.id)
+                        putExtra("type", if (currentItem.type == "playlist") "playlist" else "album")
                     }
                     context.startActivity(intent)
                 }

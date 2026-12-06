@@ -134,10 +134,49 @@
                 app:iconPadding="@dimen/_8sdp"
                 app:iconTint="@color/background" />
 
+            <ImageView
+                android:id="@+id/shuffle_btn"
+                android:layout_width="@dimen/_34sdp"
+                android:layout_height="@dimen/_34sdp"
+                android:layout_marginStart="@dimen/_6sdp"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:padding="@dimen/_6sdp"
+                android:src="@drawable/shuffle_24px"
+                app:tint="@color/text_light"
+                android:contentDescription="Shuffle" />
+
+            <ImageView
+                android:id="@+id/download_btn"
+                android:layout_width="@dimen/_34sdp"
+                android:layout_height="@dimen/_34sdp"
+                android:layout_marginStart="@dimen/_4sdp"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:padding="@dimen/_6sdp"
+                android:src="@drawable/baseline_download_for_offline_24"
+                app:tint="@color/text_light"
+                android:contentDescription="Download" />
+
+            <ImageView
+                android:id="@+id/share_btn"
+                android:layout_width="@dimen/_34sdp"
+                android:layout_height="@dimen/_34sdp"
+                android:layout_marginStart="@dimen/_4sdp"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:padding="@dimen/_6sdp"
+                android:src="@drawable/share_24px"
+                app:tint="@color/text_light"
+                android:contentDescription="@string/share" />
+
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="@dimen/_35sdp"
                 android:layout_height="@dimen/_35sdp"
-                android:layout_marginStart="@dimen/_8sdp"
+                android:layout_marginStart="@dimen/_6sdp"
                 app:cardCornerRadius="999dp"
                 app:cardBackgroundColor="#0D000000"
                 app:strokeWidth="0dp">
@@ -176,9 +215,18 @@
         android:paddingHorizontal="@dimen/_8sdp"
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
         tools:listitem="@layout/activity_list_song_item"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/mini_player"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toEndOf="@id/guideline_vertical_header"
         app:layout_constraintTop_toBottomOf="@id/__toolbar" />
+
+    <include
+        android:id="@+id/mini_player"
+        layout="@layout/layout_mini_player"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@id/guideline_vertical_header" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

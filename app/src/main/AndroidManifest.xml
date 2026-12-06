@@ -39,7 +39,7 @@
             <tools:validation testUrl="https://www.jiosaavn.com/album/kantara-a-legend-chapter-1-hindi/ETr7Yvr8Oog_" />
             <tools:validation testUrl="https://www.jiosaavn.com/song/rebel-song-from-kantara-a-legend-chapter-1-hindi/NCoDVxp1fGs" />
 
-            <intent-filter android:autoVerify="true">
+            <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
@@ -97,7 +97,7 @@
         </activity>
         <activity
             android:name=".activities.ListActivity"
-            android:exported="true" />
+            android:exported="false" />
 
         <service
             android:name=".services.MusicService"
@@ -107,7 +107,7 @@
         <receiver
             android:name=".services.NotificationReceiver"
             android:enabled="true"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="prev" />
                 <action android:name="play" />
@@ -128,7 +128,7 @@
         </receiver>
         <receiver
             android:name=".widgets.WidgetControlReceiver"
-            android:exported="true" />
+            android:exported="false" />
     </application>
 
 </manifest>

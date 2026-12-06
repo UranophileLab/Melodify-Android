@@ -25,6 +25,7 @@ class DeepLinkingActivity : AppCompatActivity() {
         val data = intent.data
         if (data == null) {
             Log.w(TAG, "No data in intent")
+            openMainScreen()
             return
         }
 
@@ -45,6 +46,8 @@ class DeepLinkingActivity : AppCompatActivity() {
             openPlaylistFromUrl(data.toString())
         } else if (path.startsWith("/artist")) {
             openArtistFromUrl(data.toString())
+        } else {
+            openMainScreen()
         }
     }
 

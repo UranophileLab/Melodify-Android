@@ -99,6 +99,12 @@ object MusicPlayerManager {
         if (appContext != null) return
         appContext = context.applicationContext
         sharedPreferenceManager = SharedPreferenceManager.getInstance(appContext!!)
+        val savedStreamQuality = sharedPreferenceManager?.getStreamQuality()
+        TRACK_QUALITY = if (!savedStreamQuality.isNullOrBlank() && savedStreamQuality != "auto") {
+            savedStreamQuality
+        } else {
+            sharedPreferenceManager?.trackQuality?.takeIf { it.isNotBlank() } ?: "320kbps"
+        }
         EqualizerManager.init(appContext!!)
 
         try {
@@ -180,6 +186,9 @@ object MusicPlayerManager {
                             duration > 0 && currentPos >= (duration * 0.8).toLong()
                         }
                         if (isNearEnd) {
+                            if (SleepTimerManager.finishEndOfTrackNow()) {
+                                return
+                            }
                             nextTrack()
                         } else {
                             Log.w(TAG, "STATE_ENDED fired prematurely (pos: $currentPos, dur: $duration). Ignoring auto-skip.")
@@ -193,7 +202,7 @@ object MusicPlayerManager {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 Log.i(TAG, "Player isPlaying changed to: $isPlaying")
-                showNotification()
+                showNotification(if (isPlaying) R.drawable.baseline_pause_24 else R.drawable.play_arrow_24px)
                 updateWidget()
             }
 
@@ -290,22 +299,27 @@ object MusicPlayerManager {
             }
         }
         if (bestUrl.isNotEmpty()) {
-            return if (bestUrl.startsWith("http:", ignoreCase = true)) bestUrl.replace("http:", "https:", ignoreCase = true) else bestUrl
+            return bestUrl.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
         }
         val lastUrl = downloadUrlList.lastOrNull()?.url?.trim() ?: return ""
-        return if (lastUrl.startsWith("http:", ignoreCase = true)) lastUrl.replace("http:", "https:", ignoreCase = true) else lastUrl
+        return lastUrl.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
     }
 
-    fun showNotification(playPauseButton: Int = if (player?.playWhenReady == true) R.drawable.baseline_pause_24 else R.drawable.play_arrow_24px) {
+    fun showNotification(playPauseButton: Int = if (player?.isPlaying == true) R.drawable.baseline_pause_24 else R.drawable.play_arrow_24px) {
         val ctx = appContext ?: return
-        if (MUSIC_ID.isNullOrEmpty() || MUSIC_TITLE.isNullOrEmpty() || IMAGE_URL.isNullOrEmpty()) return
+        if (MUSIC_ID.isNullOrEmpty() || MUSIC_TITLE.isNullOrEmpty()) return
 
+        val isPlayingNow = playPauseButton != R.drawable.play_arrow_24px
         val position = player?.currentPosition ?: 0
         val state = PlaybackStateCompat.Builder()
             .setActions(PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or
                         PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or
                         PlaybackStateCompat.ACTION_SEEK_TO)
-            .setState(if (playPauseButton == R.drawable.play_arrow_24px) PlaybackStateCompat.STATE_PAUSED else PlaybackStateCompat.STATE_PLAYING, position, 1.0f)
+            .setState(
+                if (isPlayingNow) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
+                position,
+                if (isPlayingNow) PLAYBACK_SPEED else 0f
+            )
             .build()
         mediaSession?.setPlaybackState(state)
 
@@ -325,9 +339,9 @@ object MusicPlayerManager {
         }
         val contentIntent = PendingIntent.getActivity(ctx, reqCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-        val prevIntent = PendingIntent.getBroadcast(ctx, 0, Intent(ctx, NotificationReceiver::class.java).setAction(ACTION_PREV), PendingIntent.FLAG_IMMUTABLE)
-        val playIntent = PendingIntent.getBroadcast(ctx, 0, Intent(ctx, NotificationReceiver::class.java).setAction(ACTION_PLAY), PendingIntent.FLAG_IMMUTABLE)
-        val nextIntent = PendingIntent.getBroadcast(ctx, 0, Intent(ctx, NotificationReceiver::class.java).setAction(ACTION_NEXT), PendingIntent.FLAG_IMMUTABLE)
+        val prevIntent = PendingIntent.getBroadcast(ctx, ACTION_PREV.hashCode(), Intent(ctx, NotificationReceiver::class.java).setAction(ACTION_PREV), PendingIntent.FLAG_IMMUTABLE)
+        val playIntent = PendingIntent.getBroadcast(ctx, ACTION_PLAY.hashCode(), Intent(ctx, NotificationReceiver::class.java).setAction(ACTION_PLAY), PendingIntent.FLAG_IMMUTABLE)
+        val nextIntent = PendingIntent.getBroadcast(ctx, ACTION_NEXT.hashCode(), Intent(ctx, NotificationReceiver::class.java).setAction(ACTION_NEXT), PendingIntent.FLAG_IMMUTABLE)
 
         val builder = NotificationCompat.Builder(ctx, CHANNEL_ID_1)
             .setSmallIcon(R.drawable.headphone)
@@ -429,8 +443,7 @@ object MusicPlayerManager {
         val downloadedFile = TrackDownloader.getDownloadedFile(song.name())
         if (downloadedFile != null && downloadedFile.exists()) {
             SONG_URL = android.net.Uri.fromFile(downloadedFile).toString()
-            isTrackDownloaded = true
-            prepareMediaPlayer()
+            prepareMediaPlayer(isDownloaded = true)
             onResolved?.invoke()
             return
         }
@@ -561,17 +574,19 @@ object MusicPlayerManager {
         })
     }
 
-    fun prepareMediaPlayer() {
+    fun prepareMediaPlayer(isDownloaded: Boolean = false) {
         val p = player ?: return
         if (p.isPlaying) p.stop()
         p.clearMediaItems()
         if (SONG_URL.isNullOrEmpty()) return
 
         var finalUrl = SONG_URL ?: ""
-        if (finalUrl.startsWith("http:")) finalUrl = finalUrl.replace("http:", "https:")
+        if (finalUrl.startsWith("http:", ignoreCase = true)) {
+            finalUrl = finalUrl.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
+        }
 
         val mediaItem = MediaItem.Builder().setUri(finalUrl).setMediaId(SONG_URL ?: "").build()
-        isTrackDownloaded = false
+        isTrackDownloaded = isDownloaded
         p.setMediaItem(mediaItem)
         p.playbackParameters = androidx.media3.common.PlaybackParameters(PLAYBACK_SPEED)
         p.playWhenReady = true
@@ -583,7 +598,7 @@ object MusicPlayerManager {
                 ListeningEventTracker.onTrackStarted(ctx, id, durationSec)
             }
         }
-        showNotification()
+        showNotification(R.drawable.baseline_pause_24)
         updateWidget()
     }
 
@@ -594,8 +609,7 @@ object MusicPlayerManager {
         SONG_URL = android.net.Uri.fromFile(file).toString()
         track_position = 0
         trackQueue = ArrayList(listOf(file.name))
-        isTrackDownloaded = true
-        prepareMediaPlayer()
+        prepareMediaPlayer(isDownloaded = true)
     }
 
     fun playNext(trackId: String?) {
@@ -651,22 +665,19 @@ object MusicPlayerManager {
                     CURRENT_TRACK = songResponse
                     val firstSong = songResponse.data?.firstOrNull() ?: return
                     MUSIC_TITLE = firstSong.name()
-                    MUSIC_DESCRIPTION = "${MusicOverviewActivity.convertPlayCount(firstSong.playCount ?: 0)} plays | ${firstSong.year} | ${firstSong.copyright}"
+                    val artistName = firstSong.artists?.primary?.filterNotNull()?.firstOrNull()?.name() ?: ""
+                    MUSIC_DESCRIPTION = if (artistName.isNotBlank()) {
+                        artistName
+                    } else {
+                        listOfNotNull(
+                            firstSong.year?.takeIf { it.isNotBlank() },
+                            firstSong.copyright?.takeIf { it.isNotBlank() }
+                        ).joinToString(" | ")
+                    }
                     firstSong.image?.lastOrNull()?.url?.let { IMAGE_URL = it }
-                    SONG_URL = getDownloadUrl(firstSong.downloadUrl)
                     setMusicDetails(IMAGE_URL, MUSIC_TITLE, MUSIC_DESCRIPTION, MUSIC_ID)
 
-                    val artistName = firstSong.artists?.primary?.filterNotNull()?.firstOrNull()?.name() ?: ""
-                    prefs?.addSongToHistory(
-                        SongHistoryItem(
-                            id = MUSIC_ID,
-                            title = MUSIC_TITLE,
-                            artist = artistName,
-                            imageUrl = IMAGE_URL
-                        )
-                    )
-
-                    prepareMediaPlayer()
+                    resolveStreamAndPlay(firstSong, ctx)
 
                     val queue = trackQueue
                     if (isAutoplayEnabled() && (queue.isNullOrEmpty() || track_position >= queue.size - 1)) {
@@ -916,6 +927,19 @@ object MusicPlayerManager {
         Player.STATE_READY -> "READY"
         Player.STATE_ENDED -> "ENDED"
         else -> "UNKNOWN"
+    }
+
+    fun clearAudioCache() {
+        val cache = simpleCache ?: return
+        Thread {
+            try {
+                for (key in cache.keys.toList()) {
+                    cache.removeResource(key)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error clearing audio cache", e)
+            }
+        }.start()
     }
 
     fun release() {

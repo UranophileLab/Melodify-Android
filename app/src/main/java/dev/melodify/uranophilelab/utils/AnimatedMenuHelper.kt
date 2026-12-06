@@ -153,7 +153,7 @@ object AnimatedMenuHelper {
             albumView.iconImageView?.setImageResource(R.drawable.baseline_album_24)
             albumView.setOnClickListener {
                 bottomSheetDialog.dismiss()
-                val albumItem = AlbumItem(title, artist, coverUrl, albumId, "album")
+                val albumItem = AlbumItem("", artist, coverUrl, albumId, "album")
                 val intent = Intent(context, ListActivity::class.java).apply {
                     putExtra("type", "album")
                     putExtra("id", albumId)

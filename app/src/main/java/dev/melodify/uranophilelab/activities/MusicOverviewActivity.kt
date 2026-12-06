@@ -98,6 +98,8 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
     private var currentLyricsList: List<Pair<Long, String>>? = null
     private var lyricsAdapter: LyricsAdapter? = null
     private var currentLyricsRecyclerView: androidx.recyclerview.widget.RecyclerView? = null
+    private var lastTrackIdForLyrics: String? = null
+    private var isUserSeeking = false
     private var lastLyricItemClickedTime = 0L
     private var lastLyricsToggledTime = 0L
     private var pendingDownloadAction: (() -> Unit)? = null
@@ -114,7 +116,7 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
         }
 
     private fun runWithStoragePermission(action: () -> Unit) {
-        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R ||
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
             (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED &&
              ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED)
         ) {
@@ -143,20 +145,23 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val text = lyrics[position].second
             holder.textView.text = text
-            
+            holder.textView.animate().cancel()
+
             if (position == activeIndex) {
                 holder.textView.setTypeface(null, android.graphics.Typeface.BOLD)
-                holder.textView.setTextColor(resources.getColor(R.color.textMain, null))
+                holder.textView.setTextColor(ContextCompat.getColor(holder.textView.context, R.color.textMain))
                 holder.textView.animate().alpha(1f).scaleX(1.1f).scaleY(1.1f).setDuration(200).start()
             } else {
                 holder.textView.setTypeface(null, android.graphics.Typeface.NORMAL)
-                holder.textView.setTextColor(resources.getColor(R.color.textSec, null))
+                holder.textView.setTextColor(ContextCompat.getColor(holder.textView.context, R.color.textSec))
                 holder.textView.animate().alpha(0.5f).scaleX(1f).scaleY(1f).setDuration(200).start()
             }
-            
+
             holder.textView.setOnClickListener {
+                val pos = holder.bindingAdapterPosition
+                if (pos == androidx.recyclerview.widget.RecyclerView.NO_POSITION) return@setOnClickListener
                 lastLyricItemClickedTime = System.currentTimeMillis()
-                MusicPlayerManager.player?.seekTo(lyrics[position].first)
+                MusicPlayerManager.player?.seekTo(lyrics[pos].first)
             }
         }
 
@@ -361,25 +366,34 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
         var lastHapticSeekProgress = -1
         binding!!.seekbar.setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, i: Int, b: Boolean) {
-                if (b && kotlin.math.abs(i - lastHapticSeekProgress) >= 5) {
-                    HapticUtil.tick(seekBar)
-                    lastHapticSeekProgress = i
+                if (b) {
+                    val p = MusicPlayerManager.player
+                    if (p != null && p.duration > 0) {
+                        val previewPos = (p.duration * i) / 100L
+                        binding?.elapsedDuration?.text = convertDuration(previewPos)
+                    }
+                    if (kotlin.math.abs(i - lastHapticSeekProgress) >= 5) {
+                        HapticUtil.tick(seekBar)
+                        lastHapticSeekProgress = i
+                    }
                 }
             }
 
             override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                isUserSeeking = true
                 HapticUtil.tick(seekBar)
                 lastHapticSeekProgress = seekBar?.progress ?: -1
             }
 
             override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                isUserSeeking = false
                 HapticUtil.tap(seekBar)
                 val p = MusicPlayerManager.player
-                if (p != null) {
-                    val playPosition = ((p.duration / 100)
-                            * binding!!.seekbar.progress).toInt()
-                    p.seekTo(playPosition.toLong())
-                    binding!!.elapsedDuration.text = convertDuration(p.currentPosition)
+                if (p != null && p.duration > 0) {
+                    val progress = seekBar?.progress ?: binding?.seekbar?.progress ?: 0
+                    val playPosition = (p.duration * progress) / 100L
+                    p.seekTo(playPosition)
+                    binding?.elapsedDuration?.text = convertDuration(playPosition)
                 }
             }
         })
@@ -697,11 +711,13 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
                         downloadFormat,
                         object : TrackDownloadListener {
                         override fun onStarted() {
-                            progressDialog.show()
+                            if (isFinishing || isDestroyed) return
+                            runCatching { progressDialog.show() }
                         }
 
                         override fun onFinished() {
-                            progressDialog.dismiss()
+                            runCatching { if (progressDialog.isShowing) progressDialog.dismiss() }
+                            if (isFinishing || isDestroyed) return
                             if (TrackDownloader.isAlreadyDownloaded(song.name())) {
                                 Toast.makeText(
                                     this@MusicOverviewActivity, "Successfully Downloaded.",
@@ -712,6 +728,8 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
                         }
 
                         override fun onError(errorMessage: String?) {
+                            runCatching { if (progressDialog.isShowing) progressDialog.dismiss() }
+                            if (isFinishing || isDestroyed) return
                             Toast.makeText(
                                 this@MusicOverviewActivity,
                                 errorMessage,
@@ -724,7 +742,7 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
                             alertDialogBuilder.setMessage(errorMessage)
                             alertDialogBuilder.setPositiveButton(
                                 "OK"
-                            ) { dialogInterface: DialogInterface?, _: Int -> dialogInterface!!.dismiss() }
+                            ) { dialogInterface: DialogInterface?, _: Int -> dialogInterface?.dismiss() }
                             alertDialogBuilder.show()
                         }
                     })
@@ -951,7 +969,12 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
 
         updateFavoriteStatus()
 
-        if (MusicPlayerManager.MUSIC_ID != ID_FROM_EXTRA || MusicPlayerManager.player?.isPlaying != true || forced) {
+        val targetSongId = song.id ?: ID_FROM_EXTRA
+        val isSameTrackAlreadyLoaded = MusicPlayerManager.MUSIC_ID == ID_FROM_EXTRA &&
+            MusicPlayerManager.player != null &&
+            MusicPlayerManager.player?.playbackState != Player.STATE_IDLE
+
+        if (!isSameTrackAlreadyLoaded || forced) {
             MusicPlayerManager.setMusicDetails(
                 IMAGE_URL, binding!!.title.text.toString(),
                 binding!!.description.text.toString(), ID_FROM_EXTRA
@@ -959,11 +982,14 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
             MusicPlayerManager.resolveStreamAndPlay(song, this)
         }
 
-        fetchLyricsForCurrentSong(song)
+        if (lastTrackIdForLyrics != targetSongId || currentLyricsList == null) {
+            fetchLyricsForCurrentSong(song)
+        }
     }
 
     private fun fetchLyricsForCurrentSong(song: SongResponse.Song) {
         if (isFinishing || isDestroyed || binding == null) return
+        lastTrackIdForLyrics = song.id ?: ID_FROM_EXTRA
         val wasVisible = binding?.lyricsRecycler?.isVisible == true
 
         val recView = binding!!.lyricsRecycler
@@ -1165,9 +1191,11 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
             val currentPosition: Long = p.currentPosition
 
             if (duration > 0) {
-                val progress = ((currentPosition.toFloat() / duration) * 100).toInt()
-                binding?.seekbar?.progress = progress
-                binding?.elapsedDuration?.text = convertDuration(currentPosition)
+                if (!isUserSeeking) {
+                    val progress = ((currentPosition.toFloat() / duration) * 100).toInt().coerceIn(0, 100)
+                    binding?.seekbar?.progress = progress
+                    binding?.elapsedDuration?.text = convertDuration(currentPosition)
+                }
 
                 lyricsAdapter?.updateTime(currentPosition, currentLyricsRecyclerView)
             }
@@ -1229,17 +1257,24 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
             ID_FROM_EXTRA = playerId
         }
 
+        val currentTrackData = MusicPlayerManager.CURRENT_TRACK?.data?.getOrNull(0)
+        if (currentTrackData != null) {
+            mSongResponse = MusicPlayerManager.CURRENT_TRACK
+            SHARE_URL = currentTrackData.url ?: SHARE_URL
+            artistsList = currentTrackData.artists?.primary?.filterNotNull()?.toMutableList() ?: artistsList
+        }
+        binding?.shuffleIcon?.visibility =
+            if ((MusicPlayerManager.trackQueue?.size ?: 0) > 1) View.VISIBLE else View.INVISIBLE
+
         updateFavoriteStatus()
 
         val currentTitle = binding?.title?.text?.toString() ?: ""
         if (currentTitle != MusicPlayerManager.MUSIC_TITLE) {
             binding?.title?.text = MusicPlayerManager.MUSIC_TITLE
             loadArtworkAndApplyDynamicTheme(MusicPlayerManager.IMAGE_URL)
-
-            val currentTrackData = MusicPlayerManager.CURRENT_TRACK?.data?.getOrNull(0)
-            if (currentTrackData != null && currentTitle.isNotEmpty()) {
-                fetchLyricsForCurrentSong(currentTrackData)
-            }
+        }
+        if (currentTrackData != null && !playerId.isNullOrBlank() && lastTrackIdForLyrics != playerId) {
+            fetchLyricsForCurrentSong(currentTrackData)
         }
 
         if (binding?.description?.text?.toString() != MusicPlayerManager.MUSIC_DESCRIPTION) {
@@ -1247,17 +1282,20 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
         }
         val p = MusicPlayerManager.player ?: return
         if (p.duration > 0) {
-            val progress = ((p.currentPosition.toFloat() / p.duration) * 100).toInt().coerceIn(0, 100)
+            if (!isUserSeeking) {
+                val progress = ((p.currentPosition.toFloat() / p.duration) * 100).toInt().coerceIn(0, 100)
+                binding?.seekbar?.progress = progress
+                binding?.elapsedDuration?.text = convertDuration(p.currentPosition)
+            }
             val secondaryProgress = ((p.bufferedPosition.toFloat() / p.duration) * 100).toInt().coerceIn(0, 100)
-            binding?.seekbar?.progress = progress
             binding?.seekbar?.secondaryProgress = secondaryProgress
-
-            binding?.elapsedDuration?.text = convertDuration(p.currentPosition)
             binding?.totalDuration?.text = convertDuration(p.duration)
         } else {
-            binding?.seekbar?.progress = 0
+            if (!isUserSeeking) {
+                binding?.seekbar?.progress = 0
+                binding?.elapsedDuration?.text = "00:00"
+            }
             binding?.seekbar?.secondaryProgress = 0
-            binding?.elapsedDuration?.text = "00:00"
             binding?.totalDuration?.text = "00:00"
         }
 

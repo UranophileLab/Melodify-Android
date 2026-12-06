@@ -220,6 +220,34 @@
 
         </LinearLayout>
 
+        <LinearLayout
+            android:id="@+id/delete_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="@dimen/_6sdp"
+            android:gravity="center_vertical"
+            android:background="@drawable/outline_button_background"
+            android:foreground="?attr/selectableItemBackground"
+            android:orientation="horizontal"
+            android:layout_marginTop="@dimen/_8sdp"
+            android:layout_marginHorizontal="@dimen/_2sdp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:text="DELETE DOWNLOAD"
+                android:layout_weight="1"
+                android:textColor="@color/red"
+                android:paddingHorizontal="@dimen/_8sdp"
+                android:textSize="@dimen/_14ssp"/>
+            <ImageView
+                android:layout_width="25dp"
+                android:layout_height="25dp"
+                android:src="@drawable/round_close_24"
+                app:tint="@color/red"/>
+
+        </LinearLayout>
+
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

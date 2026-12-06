@@ -120,6 +120,7 @@ class ArtistProfileActivity : AppCompatActivity() {
                 override fun onResponse(
                     tag: String?, response: String?, responseHeaders: HashMap<String?, Any?>?
                 ) {
+                    if (isFinishing || isDestroyed || binding == null) return
                     try {
                         artistSearch = Gson().fromJson(response, ArtistSearch::class.java)
                         Log.i(TAG, "onResponse: $response")
@@ -137,6 +138,7 @@ class ArtistProfileActivity : AppCompatActivity() {
                 }
 
                 override fun onErrorResponse(tag: String?, message: String?) {
+                    if (isFinishing || isDestroyed || binding == null) return
                     Log.i(TAG, "onErrorResponse: $message")
                     if (artistId != "9999") {
                         val offlineData = sharedPreferenceManager.getArtistData(artistId)
@@ -153,8 +155,21 @@ class ArtistProfileActivity : AppCompatActivity() {
             return
         }
 
-        val artistItem = Gson().fromJson(artist, BasicDataRecord::class.java) ?: return
+        val artistItem = try {
+            Gson().fromJson(artist, BasicDataRecord::class.java)
+        } catch (e: Exception) {
+            Log.e(TAG, "showData: failed to parse artist data", e)
+            null
+        } ?: return
         artistId = artistItem.id ?: ""
+
+        if (artistId.isNotBlank()) {
+            val offlineData = SharedPreferenceManager.getInstance(this).getArtistData(artistId)
+            if (offlineData != null) {
+                artistSearch = offlineData
+                display()
+            }
+        }
 
         val rawInitialImg = artistItem.image ?: ""
         val initialImgUrl = if (rawInitialImg.contains("50x50")) rawInitialImg.replace("50x50", "500x500") else rawInitialImg
@@ -173,6 +188,8 @@ class ArtistProfileActivity : AppCompatActivity() {
     }
 
     private fun display() {
+        val b = binding
+        if (isFinishing || isDestroyed || b == null) return
         Log.i(TAG, "display: $artistSearch")
         if (artistSearch?.success == true && artistSearch?.data != null) {
             val data = artistSearch!!.data!!
@@ -180,25 +197,25 @@ class ArtistProfileActivity : AppCompatActivity() {
             val imgUrl = if (rawImg.contains("50x50")) rawImg.replace("50x50", "500x500") else rawImg
             val isInvalid = imgUrl.isBlank() || imgUrl == "<shimmer>" || imgUrl.contains("default") || imgUrl.contains("artist-default")
             if (!isInvalid) {
-                Glide.with(binding!!.artistImg.context).load(imgUrl.toUri())
+                Glide.with(b.artistImg.context).load(imgUrl.toUri())
                     .placeholder(R.drawable.headphone)
-                    .error(R.drawable.headphone).into(binding!!.artistImg)
+                    .error(R.drawable.headphone).into(b.artistImg)
             } else {
-                binding!!.artistImg.setImageResource(R.drawable.headphone)
+                b.artistImg.setImageResource(R.drawable.headphone)
             }
-            binding!!.artistName.text = data.name()
-            binding!!.collapsingToolbarLayout.title = data.name()
-            binding!!.topSongsRecyclerview.setAdapter(
+            b.artistName.text = data.name()
+            b.collapsingToolbarLayout.title = data.name()
+            b.topSongsRecyclerview.setAdapter(
                 ActivityArtistProfileTopSongsAdapter(
                     data.topSongs ?: mutableListOf()
                 )
             )
-            binding!!.topAlbumsRecyclerview.setAdapter(
+            b.topAlbumsRecyclerview.setAdapter(
                 ActivityArtistProfileTopAlbumsAdapter(
                     data.topAlbums ?: mutableListOf()
                 )
             )
-            binding!!.topSinglesRecyclerview.setAdapter(
+            b.topSinglesRecyclerview.setAdapter(
                 ActivityArtistProfileTopAlbumsAdapter(
                     data.singles ?: mutableListOf()
                 )
@@ -239,7 +256,7 @@ class ArtistProfileActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         if (item.itemId == android.R.id.home) {
-            onBackPressed()
+            finish()
             return true
         }
         return super.onOptionsItemSelected(item)

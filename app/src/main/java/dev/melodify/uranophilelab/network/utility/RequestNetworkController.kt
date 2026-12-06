@@ -58,8 +58,8 @@ class RequestNetworkController {
 
                     try {
                         httpBuilder = url.toHttpUrl().newBuilder()
-                    } catch (ne: NullPointerException) {
-                        throw NullPointerException("unexpected url: " + url)
+                    } catch (e: IllegalArgumentException) {
+                        throw IllegalArgumentException("unexpected url: $url", e)
                     }
 
                     val params = requestNetwork.params
@@ -117,28 +117,44 @@ class RequestNetworkController {
 
                 @Throws(IOException::class)
                 override fun onResponse(call: Call, response: Response) {
-                    val responseBody = try {
-                        response.body?.string()?.trim { it <= ' ' }
-                    } catch (e: Exception) {
-                        Log.e("RequestNetwork", "Error reading response body", e)
-                        null
-                    }
-
-                    val headerMap = HashMap<String?, Any?>()
-                    try {
-                        val headers = response.headers
-                        for (name in headers.names()) {
-                            headerMap[name] = headers.get(name) ?: "null"
-                        }
-                    } catch (e: Exception) {
-                        Log.e("RequestNetwork", "Error reading response headers", e)
-                    }
-
-                    Handler(Looper.getMainLooper()).post {
-                        try {
-                            requestListener.onResponse(tag, responseBody, headerMap)
+                    response.use { res ->
+                        val responseBody = try {
+                            res.body?.string()?.trim { it <= ' ' }
                         } catch (e: Exception) {
-                            Log.e("RequestNetwork", "Error delivering response callback", e)
+                            Log.e("RequestNetwork", "Error reading response body", e)
+                            null
+                        }
+
+                        if (!res.isSuccessful) {
+                            Handler(Looper.getMainLooper()).post {
+                                try {
+                                    requestListener.onErrorResponse(
+                                        tag,
+                                        "HTTP ${res.code}: ${res.message}"
+                                    )
+                                } catch (e: Exception) {
+                                    Log.e("RequestNetwork", "Error delivering error callback", e)
+                                }
+                            }
+                            return
+                        }
+
+                        val headerMap = HashMap<String?, Any?>()
+                        try {
+                            val headers = res.headers
+                            for (name in headers.names()) {
+                                headerMap[name] = headers.get(name) ?: "null"
+                            }
+                        } catch (e: Exception) {
+                            Log.e("RequestNetwork", "Error reading response headers", e)
+                        }
+
+                        Handler(Looper.getMainLooper()).post {
+                            try {
+                                requestListener.onResponse(tag, responseBody, headerMap)
+                            } catch (e: Exception) {
+                                Log.e("RequestNetwork", "Error delivering response callback", e)
+                            }
                         }
                     }
                 }

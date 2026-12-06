@@ -78,7 +78,7 @@ class ListActivity : AppCompatActivity() {
         }
 
     private fun runWithStoragePermission(action: () -> Unit) {
-        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R ||
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
             (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED &&
              ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED)
         ) {
@@ -185,37 +185,62 @@ class ListActivity : AppCompatActivity() {
                 val idsString = validQueue.joinToString(",")
                 ApiManager(this@ListActivity).retrieveSongsByIds(idsString, object : RequestNetwork.RequestListener {
                     override fun onResponse(tag: String?, response: String?, responseHeaders: HashMap<String?, Any?>?) {
+                        if (isFinishing || isDestroyed) return
                         try {
                             val songResponse = Gson().fromJson(response, SongResponse::class.java)
-                            if (songResponse.success && !songResponse.data.isNullOrEmpty()) {
+                            val songsToDownload = songResponse?.data?.filterNotNull().orEmpty()
+                            if (songResponse?.success == true && songsToDownload.isNotEmpty()) {
                                 var downloadedCount = 0
-                                val totalCount = songResponse.data.size
+                                var failedCount = 0
+                                val totalCount = songsToDownload.size
                                 val settingsMgr = SettingsActivity.SettingsSharedPrefManager(this@ListActivity)
                                 val downloadFormat = TrackDownloader.DownloadFormat.fromExtension(
                                     settingsMgr.downloadFormat
                                 )
-                                for (song in songResponse.data) {
-                                    if (song != null) {
-                                        TrackDownloader.downloadAndEmbedMetadata(
-                                            this@ListActivity, song, downloadFormat, object : TrackDownloader.TrackDownloadListener {
-                                                override fun onStarted() {}
-                                                override fun onFinished() {
-                                                    downloadedCount++
-                                                    if (downloadedCount == totalCount) {
-                                                        Toast.makeText(this@ListActivity, "Downloaded $totalCount tracks!", Toast.LENGTH_SHORT).show()
+                                for (song in songsToDownload) {
+                                    TrackDownloader.downloadAndEmbedMetadata(
+                                        this@ListActivity, song, downloadFormat, object : TrackDownloader.TrackDownloadListener {
+                                            override fun onStarted() {}
+                                            override fun onFinished() {
+                                                downloadedCount++
+                                                if (downloadedCount + failedCount == totalCount && !isFinishing && !isDestroyed) {
+                                                    val msg = if (failedCount == 0) {
+                                                        "Downloaded $downloadedCount tracks!"
+                                                    } else {
+                                                        "Downloaded $downloadedCount tracks ($failedCount failed)"
                                                     }
+                                                    Toast.makeText(this@ListActivity, msg, Toast.LENGTH_SHORT).show()
                                                 }
-                                                override fun onError(errorMessage: String?) {}
                                             }
-                                        )
-                                    }
+                                            override fun onError(errorMessage: String?) {
+                                                failedCount++
+                                                if (downloadedCount + failedCount == totalCount && !isFinishing && !isDestroyed) {
+                                                    val msg = if (downloadedCount > 0) {
+                                                        "Downloaded $downloadedCount tracks ($failedCount failed)"
+                                                    } else {
+                                                        errorMessage ?: "Download failed"
+                                                    }
+                                                    Toast.makeText(this@ListActivity, msg, Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        }
+                                    )
                                 }
+                            } else {
+                                Toast.makeText(this@ListActivity, "Failed to load tracks for download", Toast.LENGTH_SHORT).show()
                             }
                         } catch (e: Exception) {
                             Log.e(TAG, "Download error", e)
+                            if (!isFinishing && !isDestroyed) {
+                                Toast.makeText(this@ListActivity, "Failed to start download", Toast.LENGTH_SHORT).show()
+                            }
                         }
                     }
-                    override fun onErrorResponse(tag: String?, message: String?) {}
+                    override fun onErrorResponse(tag: String?, message: String?) {
+                        if (!isFinishing && !isDestroyed) {
+                            Toast.makeText(this@ListActivity, message ?: "Failed to fetch tracks for download", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 })
             }
         }
@@ -286,6 +311,10 @@ class ListActivity : AppCompatActivity() {
             btn.setImageResource(if (isAlbumPlaying && isPlaying) R.drawable.baseline_pause_24 else R.drawable.play_arrow_24px)
         } else if (btn is Button) {
             btn.text = if (isAlbumPlaying && isPlaying) "Pause" else "Play"
+            btn.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                if (isAlbumPlaying && isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                0, 0, 0
+            )
         }
 
         val isShuffle = player?.shuffleModeEnabled ?: false
@@ -603,20 +632,26 @@ class ListActivity : AppCompatActivity() {
                         response: String?,
                         responseHeaders: HashMap<String?, Any?>?
                     ) {
-                        val albumSearch =
-                            Gson().fromJson(response, AlbumSearch::class.java)
-                        Log.i("ListActivity", "onResponse: $albumSearch")
-                        if (albumSearch.success) {
-                            val data = albumSearch.data ?: return
-                            sharedPreferenceManager.setAlbumResponseById(
-                                data.id ?: "",
-                                albumSearch
-                            )
-                            onAlbumFetched(albumSearch)
+                        if (isFinishing || isDestroyed || binding == null) return
+                        try {
+                            val albumSearch =
+                                Gson().fromJson(response, AlbumSearch::class.java)
+                            Log.i("ListActivity", "onResponse: $albumSearch")
+                            if (albumSearch?.success == true) {
+                                val data = albumSearch.data ?: return
+                                sharedPreferenceManager.setAlbumResponseById(
+                                    data.id ?: "",
+                                    albumSearch
+                                )
+                                onAlbumFetched(albumSearch)
+                            }
+                        } catch (e: Exception) {
+                            Log.e(TAG, "onResponse album parse error", e)
                         }
                     }
 
                     override fun onErrorResponse(tag: String?, message: String?) {
+                        if (isFinishing || isDestroyed || binding == null) return
                         Log.e("ListActivity", "onErrorResponse: $message")
                         Toast.makeText(
                             this@ListActivity,
@@ -641,20 +676,27 @@ class ListActivity : AppCompatActivity() {
                     response: String?,
                     responseHeaders: HashMap<String?, Any?>?
                 ) {
+                    if (isFinishing || isDestroyed || binding == null) return
                     Log.i("API_RESPONSE", "onResponse: $response")
-                    val playlistSearch =
-                        Gson().fromJson(response, PlaylistSearch::class.java)
-                    if (playlistSearch.success) {
-                        val data = playlistSearch.data ?: return
-                        sharedPreferenceManager.setPlaylistResponseById(
-                            data.id ?: "",
-                            playlistSearch
-                        )
-                        onPlaylistFetched(playlistSearch)
+                    try {
+                        val playlistSearch =
+                            Gson().fromJson(response, PlaylistSearch::class.java)
+                        if (playlistSearch?.success == true) {
+                            val data = playlistSearch.data ?: return
+                            sharedPreferenceManager.setPlaylistResponseById(
+                                data.id ?: "",
+                                playlistSearch
+                            )
+                            onPlaylistFetched(playlistSearch)
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "onResponse playlist parse error", e)
                     }
                 }
 
                 override fun onErrorResponse(tag: String?, message: String?) {
+                    if (isFinishing || isDestroyed || binding == null) return
+                    Toast.makeText(this@ListActivity, message ?: "Failed to fetch Playlist", Toast.LENGTH_SHORT).show()
                 }
             }
         if (checkIfUrlData) {
@@ -740,7 +782,9 @@ class ListActivity : AppCompatActivity() {
     }
 
     private fun onAlbumFetched(albumSearch: AlbumSearch) {
+        if (isFinishing || isDestroyed || binding == null) return
         val data = albumSearch.data ?: return
+        artistData.clear()
 
         val title = if (data.name().isNotBlank()) data.name() else albumItem?.albumTitle() ?: ""
         val subtitle = if (data.description().isNotBlank() && !data.description().startsWith("0 ·")) data.description() else albumItem?.albumSubTitle() ?: ""
@@ -818,7 +862,9 @@ class ListActivity : AppCompatActivity() {
     }
 
     private fun onPlaylistFetched(playlistSearch: PlaylistSearch) {
+        if (isFinishing || isDestroyed || binding == null) return
         val data = playlistSearch.data ?: return
+        artistData.clear()
 
         val title = if (data.name().isNotBlank()) data.name() else albumItem?.albumTitle() ?: ""
         val subtitle = if (data.description().isNotBlank()) data.description() else albumItem?.albumSubTitle() ?: ""

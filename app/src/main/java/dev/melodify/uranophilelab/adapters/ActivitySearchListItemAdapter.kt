@@ -105,16 +105,19 @@ class ActivitySearchListItemAdapter(private val data: MutableList<SearchListItem
             favIcon?.visibility = if (isFav) View.VISIBLE else View.GONE
             favIcon?.setImageResource(R.drawable.favorite_24px)
             favIcon?.setOnClickListener {
-                if (songId.isNullOrEmpty()) return@setOnClickListener
+                val currentPos = holder.bindingAdapterPosition
+                val currentItem = data.getOrNull(currentPos) ?: return@setOnClickListener
+                val currentSongId = currentItem.id
+                if (currentSongId.isNullOrEmpty()) return@setOnClickListener
                 val historyItem = SongHistoryItem(
-                    id = songId,
-                    title = parsedTitle,
-                    artist = parsedSubtitle,
-                    imageUrl = item.coverImage ?: ""
+                    id = currentSongId,
+                    title = currentItem.title(),
+                    artist = currentItem.subtitle(),
+                    imageUrl = currentItem.coverImage ?: ""
                 )
                 val newFavState = prefs.toggleFavorite(historyItem)
                 if (newFavState) {
-                    ListeningEventTracker.onTrackLiked(songId)
+                    ListeningEventTracker.onTrackLiked(currentSongId)
                 }
                 favIcon.visibility = if (newFavState) View.VISIBLE else View.GONE
             }
@@ -128,15 +131,18 @@ class ActivitySearchListItemAdapter(private val data: MutableList<SearchListItem
                 SearchListItem.Type.SONG -> {
                     moreIcon.visibility = View.VISIBLE
                     moreIcon.setOnClickListener { v ->
-                        val songId = item.id ?: return@setOnClickListener
+                        val currentPos = holder.bindingAdapterPosition
+                        val currentItem = data.getOrNull(currentPos) ?: return@setOnClickListener
+                        val songId = currentItem.id ?: return@setOnClickListener
                         AnimatedMenuHelper.showAnimatedSongMenu(
                             context = v.context,
                             songId = songId,
-                            title = parsedTitle,
-                            artist = parsedSubtitle,
-                            coverUrl = item.coverImage ?: "",
+                            title = currentItem.title(),
+                            artist = currentItem.subtitle(),
+                            coverUrl = currentItem.coverImage ?: "",
                             onFavoriteToggled = { _ ->
-                                notifyItemChanged(holder.bindingAdapterPosition)
+                                val posNow = holder.bindingAdapterPosition
+                                if (posNow != RecyclerView.NO_POSITION) notifyItemChanged(posNow)
                             }
                         )
                     }
@@ -145,12 +151,14 @@ class ActivitySearchListItemAdapter(private val data: MutableList<SearchListItem
                 SearchListItem.Type.ALBUM, SearchListItem.Type.PLAYLIST -> {
                     moreIcon.visibility = View.VISIBLE
                     moreIcon.setOnClickListener { v ->
+                        val currentPos = holder.bindingAdapterPosition
+                        val currentItem = data.getOrNull(currentPos) ?: return@setOnClickListener
                         val albumItem = AlbumItem(
-                            parsedTitle,
-                            parsedSubtitle,
-                            item.coverImage,
-                            item.id,
-                            if (item.type == SearchListItem.Type.PLAYLIST) "playlist" else "album"
+                            currentItem.title(),
+                            currentItem.subtitle(),
+                            currentItem.coverImage,
+                            currentItem.id,
+                            if (currentItem.type == SearchListItem.Type.PLAYLIST) "playlist" else "album"
                         )
                         AnimatedMenuHelper.showAnimatedAlbumMenu(
                             context = v.context,
@@ -183,6 +191,11 @@ class ActivitySearchListItemAdapter(private val data: MutableList<SearchListItem
         }
 
         holder.itemView.setOnClickListener {
+            val currentPos = holder.bindingAdapterPosition
+            val currentItem = data.getOrNull(currentPos) ?: return@setOnClickListener
+            val currentTitle = currentItem.title()
+            val currentSubtitle = currentItem.subtitle()
+
             val ctx = holder.itemView.context
             val imm = ctx.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
             imm?.hideSoftInputFromWindow(holder.itemView.windowToken, 0)
@@ -190,15 +203,15 @@ class ActivitySearchListItemAdapter(private val data: MutableList<SearchListItem
             (ctx as? android.app.Activity)?.currentFocus?.clearFocus()
 
             val intent = Intent()
-            intent.putExtra("id", item.id)
-            when (item.type) {
+            intent.putExtra("id", currentItem.id)
+            when (currentItem.type) {
                 SearchListItem.Type.SONG -> {
-                    if (item.id.isNullOrEmpty()) return@setOnClickListener
+                    if (currentItem.id.isNullOrEmpty()) return@setOnClickListener
                     val songList = data.filter { it.type == SearchListItem.Type.SONG && !it.id.isNullOrEmpty() }
                     val songIds: ArrayList<String?> = ArrayList(songList.map { it.id })
-                    val clickIndex = songIds.indexOf(item.id).let { if (it >= 0) it else 0 }
+                    val clickIndex = songIds.indexOf(currentItem.id).let { if (it >= 0) it else 0 }
 
-                    MusicPlayerManager.trackQueue = if (songIds.isNotEmpty()) songIds else arrayListOf(item.id)
+                    MusicPlayerManager.trackQueue = if (songIds.isNotEmpty()) songIds else arrayListOf(currentItem.id)
                     MusicPlayerManager.track_position = clickIndex
 
                     intent.setClass(holder.itemView.context, MusicOverviewActivity::class.java)
@@ -206,19 +219,19 @@ class ActivitySearchListItemAdapter(private val data: MutableList<SearchListItem
 
                 SearchListItem.Type.ALBUM -> {
                     val albumItem =
-                        AlbumItem(parsedTitle, parsedSubtitle, item.coverImage, item.id, "album")
+                        AlbumItem(currentTitle, currentSubtitle, currentItem.coverImage, currentItem.id, "album")
                     intent.putExtra("data", Gson().toJson(albumItem))
                     intent.putExtra("type", "album")
-                    intent.putExtra("id", item.id)
+                    intent.putExtra("id", currentItem.id)
                     intent.setClass(holder.itemView.context, ListActivity::class.java)
                 }
 
                 SearchListItem.Type.PLAYLIST -> {
                     val albumItem =
-                        AlbumItem(parsedTitle, parsedSubtitle, item.coverImage, item.id, "playlist")
+                        AlbumItem(currentTitle, currentSubtitle, currentItem.coverImage, currentItem.id, "playlist")
                     intent.putExtra("data", Gson().toJson(albumItem))
                     intent.putExtra("type", "playlist")
-                    intent.putExtra("id", item.id)
+                    intent.putExtra("id", currentItem.id)
                     intent.setClass(holder.itemView.context, ListActivity::class.java)
                 }
 
@@ -226,7 +239,7 @@ class ActivitySearchListItemAdapter(private val data: MutableList<SearchListItem
                     intent.setClass(holder.itemView.context, ArtistProfileActivity::class.java)
                     intent.putExtra(
                         "data",
-                        Gson().toJson(BasicDataRecord(item.id, parsedTitle, "", item.coverImage))
+                        Gson().toJson(BasicDataRecord(currentItem.id, currentTitle, "", currentItem.coverImage))
                     )
                 }
 

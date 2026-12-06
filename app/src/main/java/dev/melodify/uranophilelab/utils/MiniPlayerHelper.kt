@@ -238,20 +238,27 @@ object MiniPlayerHelper {
             val idsString = upcomingIds.joinToString(",")
             ApiManager(activity).retrieveSongsByIds(idsString, object : RequestNetwork.RequestListener {
                 override fun onResponse(tag: String?, response: String?, responseHeaders: HashMap<String?, Any?>?) {
+                    if (activity.isFinishing || activity.isDestroyed || !bottomSheetDialog.isShowing) return
                     try {
                         val songResponse = Gson().fromJson(response, SongResponse::class.java)
-                        if (songResponse.success && !songResponse.data.isNullOrEmpty()) {
-                            val songList = songResponse.data.filterNotNull().toMutableList()
-                            
+                        if (songResponse?.success == true && !songResponse.data.isNullOrEmpty()) {
+                            val byId = songResponse.data.filterNotNull().associateBy { it.id }
+                            val songList = upcomingIds.mapNotNull { byId[it] }.toMutableList()
+                            if (songList.isEmpty()) {
+                                songList.addAll(songResponse.data.filterNotNull())
+                            }
+
                             queueProgressBar.visibility = View.GONE
                             queueRecyclerView.visibility = View.VISIBLE
-                            
+
                             val adapter = dev.melodify.uranophilelab.adapters.QueueSongsAdapter(
                                 songList,
                                 onSongClick = { itemIndex ->
-                                    val currentPos = MusicPlayerManager.track_position
-                                    val targetPos = currentPos + 1 + itemIndex
+                                    val clickedSong = songList.getOrNull(itemIndex) ?: return@QueueSongsAdapter
                                     val currentQueue = MusicPlayerManager.trackQueue ?: ArrayList()
+                                    val currentPos = MusicPlayerManager.track_position.coerceAtLeast(-1)
+                                    val targetPos = currentQueue.indexOfFirst { it == clickedSong.id }.takeIf { it > currentPos }
+                                        ?: (currentPos + 1 + itemIndex)
                                     if (targetPos in currentQueue.indices) {
                                         MusicPlayerManager.track_position = targetPos
                                         MusicPlayerManager.MUSIC_ID = currentQueue[targetPos]
@@ -308,6 +315,7 @@ object MiniPlayerHelper {
                 }
 
                 override fun onErrorResponse(tag: String?, message: String?) {
+                    if (activity.isFinishing || activity.isDestroyed || !bottomSheetDialog.isShowing) return
                     queueProgressBar.visibility = View.GONE
                     queueEmptyTv.visibility = View.VISIBLE
                 }

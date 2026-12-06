@@ -53,6 +53,12 @@ interface KeyValueDao {
     @Query("DELETE FROM key_value WHERE `key` = :key")
     fun deleteByKey(key: String?)
 
+    @Query("DELETE FROM key_value WHERE `key` LIKE 'search://%' OR `key` LIKE 'artistData://%' OR `key` LIKE 'home_%'")
+    fun clearSearchArtistHomeCache()
+
+    @Query("DELETE FROM key_value WHERE `key` NOT IN (:preservedKeys)")
+    fun deleteAllExcept(preservedKeys: List<String>)
+
     @Query("SELECT * FROM key_value")
     fun getAll(): List<KeyValue>
 }
@@ -106,6 +112,7 @@ class SharedPreferenceManager private constructor(context: Context) {
     }
 
     private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val cacheLock = Any()
 
     @Volatile private var cachedSongHistory: MutableList<SongHistoryItem>? = null
     @Volatile private var cachedAlbumHistory: MutableList<AlbumHistoryItem>? = null
@@ -162,10 +169,12 @@ class SharedPreferenceManager private constructor(context: Context) {
     var homeSongsRecommended: SongSearch?
         get() {
             val json = getJson("home_songs_recommended")
-            return if (json.isNullOrEmpty()) null else gson.fromJson(
-                json,
-                SongSearch::class.java
-            )
+            return if (json.isNullOrEmpty()) null else try {
+                gson.fromJson(json, SongSearch::class.java)
+            } catch (e: Exception) {
+                Log.e("SharedPreferenceManager", "Corrupt home_songs_recommended cache", e)
+                null
+            }
         }
         // ---------- Methods mapped from your old SharedPreferenceManager ----------
         set(songSearch) {
@@ -175,10 +184,12 @@ class SharedPreferenceManager private constructor(context: Context) {
     var homeArtistsRecommended: ArtistsSearch?
         get() {
             val json = getJson("home_artists_recommended")
-            return if (json.isNullOrEmpty()) null else gson.fromJson(
-                json,
-                ArtistsSearch::class.java
-            )
+            return if (json.isNullOrEmpty()) null else try {
+                gson.fromJson(json, ArtistsSearch::class.java)
+            } catch (e: Exception) {
+                Log.e("SharedPreferenceManager", "Corrupt home_artists_recommended cache", e)
+                null
+            }
         }
         // home artists recommended
         set(artistsRecommended) {
@@ -188,10 +199,12 @@ class SharedPreferenceManager private constructor(context: Context) {
     var homeAlbumsRecommended: AlbumsSearch?
         get() {
             val json = getJson("home_albums_recommended")
-            return if (json.isNullOrEmpty()) null else gson.fromJson(
-                json,
-                AlbumsSearch::class.java
-            )
+            return if (json.isNullOrEmpty()) null else try {
+                gson.fromJson(json, AlbumsSearch::class.java)
+            } catch (e: Exception) {
+                Log.e("SharedPreferenceManager", "Corrupt home_albums_recommended cache", e)
+                null
+            }
         }
         // home albums recommended
         set(albumsSearch) {
@@ -201,10 +214,12 @@ class SharedPreferenceManager private constructor(context: Context) {
     var homePlaylistRecommended: PlaylistsSearch?
         get() {
             val json = getJson("home_playlists_recommended")
-            return if (json.isNullOrEmpty()) null else gson.fromJson(
-                json,
-                PlaylistsSearch::class.java
-            )
+            return if (json.isNullOrEmpty()) null else try {
+                gson.fromJson(json, PlaylistsSearch::class.java)
+            } catch (e: Exception) {
+                Log.e("SharedPreferenceManager", "Corrupt home_playlists_recommended cache", e)
+                null
+            }
         }
         // home playlists recommended
         set(playlistsSearch) {
@@ -214,10 +229,12 @@ class SharedPreferenceManager private constructor(context: Context) {
     var homeNewReleasesRecommended: SongSearch?
         get() {
             val json = getJson("home_new_releases_recommended")
-            return if (json.isNullOrEmpty()) null else gson.fromJson(
-                json,
-                SongSearch::class.java
-            )
+            return if (json.isNullOrEmpty()) null else try {
+                gson.fromJson(json, SongSearch::class.java)
+            } catch (e: Exception) {
+                Log.e("SharedPreferenceManager", "Corrupt home_new_releases_recommended cache", e)
+                null
+            }
         }
         // home new releases recommended
         set(newReleases) {
@@ -406,10 +423,12 @@ class SharedPreferenceManager private constructor(context: Context) {
     fun getSearchResult(query: String?): GlobalSearch? {
         if (query == null) return null
         val json = getJson(keyForSearch(query))
-        return if (json.isNullOrEmpty()) null else gson.fromJson(
-            json,
-            GlobalSearch::class.java
-        )
+        return if (json.isNullOrEmpty()) null else try {
+            gson.fromJson(json, GlobalSearch::class.java)
+        } catch (e: Exception) {
+            Log.e("SharedPreferenceManager", "Corrupt search cache for $query", e)
+            null
+        }
     }
 
     // artist data
@@ -431,7 +450,7 @@ class SharedPreferenceManager private constructor(context: Context) {
 
     // ---------- Song & Album History ----------
     var songHistory: List<SongHistoryItem>
-        get() {
+        get() = synchronized(cacheLock) {
             cachedSongHistory?.let { return ArrayList(it) }
             val json = getJson("song_history")
             if (json.isNullOrEmpty()) {
@@ -447,30 +466,35 @@ class SharedPreferenceManager private constructor(context: Context) {
             cachedSongHistory = result.toMutableList()
             return ArrayList(cachedSongHistory!!)
         }
-        set(list) {
-            cachedSongHistory = list.toMutableList()
-            putJson("song_history", gson.toJson(list))
+        set(list) = synchronized(cacheLock) {
+            val copy = ArrayList(list)
+            cachedSongHistory = copy
+            putJson("song_history", gson.toJson(copy))
         }
 
     fun addSongToHistory(item: SongHistoryItem) {
-        if (item.id.isNullOrBlank()) return
-        val cleanTitle = TextParserUtil.parseHtmlText(item.title)
-        if (cleanTitle.isBlank() || cleanTitle.equals("loading...", ignoreCase = true)) return
-        val cleanArtist = TextParserUtil.parseHtmlText(item.artist)
+        synchronized(cacheLock) {
+            if (item.id.isNullOrBlank()) return
+            val cleanTitle = TextParserUtil.parseHtmlText(item.title)
+            if (cleanTitle.isBlank() || cleanTitle.equals("loading...", ignoreCase = true)) return
+            val cleanArtist = TextParserUtil.parseHtmlText(item.artist)
 
-        val current = songHistory.toMutableList()
-        val existing = current.firstOrNull { it.id == item.id || (!it.title.isNullOrBlank() && it.title == cleanTitle) }
-        val finalArtist = if (cleanArtist.isNotBlank()) cleanArtist else (existing?.artist ?: "")
-        val cleanItem = item.copy(title = cleanTitle, artist = finalArtist)
+            val current = songHistory.toMutableList()
+            val existing = current.firstOrNull { it.id == item.id || (!it.title.isNullOrBlank() && it.title == cleanTitle) }
+            val finalArtist = if (cleanArtist.isNotBlank()) cleanArtist else (existing?.artist ?: "")
+            val cleanItem = item.copy(title = cleanTitle, artist = finalArtist)
 
-        current.removeAll { it.id == item.id || (!it.title.isNullOrBlank() && it.title == cleanTitle) }
-        current.add(0, cleanItem)
-        songHistory = if (current.size > 100) current.subList(0, 100) else current
+            current.removeAll { it.id == item.id || (!it.title.isNullOrBlank() && it.title == cleanTitle) }
+            current.add(0, cleanItem)
+            songHistory = if (current.size > 100) current.subList(0, 100) else current
+        }
     }
 
     fun clearSongHistory() {
-        cachedSongHistory = mutableListOf()
-        putJson("song_history", gson.toJson(emptyList<SongHistoryItem>()))
+        synchronized(cacheLock) {
+            cachedSongHistory = mutableListOf()
+            putJson("song_history", gson.toJson(emptyList<SongHistoryItem>()))
+        }
     }
 
     var albumHistory: List<AlbumHistoryItem>
@@ -703,18 +727,24 @@ class SharedPreferenceManager private constructor(context: Context) {
         val prefs = context.applicationContext
             .getSharedPreferences(OLD_PREFS_NAME, Context.MODE_PRIVATE)
         val all = prefs.all
-        now()
-        if (all == null) {
+        if (all.isNullOrEmpty()) {
             onComplete?.run()
             return
         }
-        for (entry in all.entries) {
-            val key: String = entry.key ?: continue
-            val value: Any = entry.value ?: continue
-            val json: String? = value as? String ?: gson.toJson(value)
-            putJson(key, json)
+        val snapshot = HashMap(all)
+        ioExecutor.execute {
+            try {
+                for (entry in snapshot.entries) {
+                    val key: String = entry.key ?: continue
+                    val value: Any = entry.value ?: continue
+                    val json: String = value as? String ?: gson.toJson(value)
+                    dao.upsert(KeyValue(key, json, now()))
+                }
+                onComplete?.run()
+            } catch (e: Exception) {
+                Log.e("SharedPreferenceManager", "Error migrating old prefs", e)
+            }
         }
-        onComplete?.run()
     }
 
     /**
@@ -726,6 +756,44 @@ class SharedPreferenceManager private constructor(context: Context) {
             .getSharedPreferences(OLD_PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit { clear() }
         onComplete?.run()
+    }
+
+    fun clearApiCache(context: Context, onComplete: (() -> Unit)? = null) {
+        songResponseCache.evictAll()
+        albumResponseCache.evictAll()
+        playlistResponseCache.evictAll()
+        artistDataCache.evictAll()
+
+        val preserved = mutableListOf(
+            "saved_libraries",
+            "favorite_songs",
+            "song_history",
+            "album_history",
+            "playlist_history",
+            "track_quality",
+            "stream_quality",
+            "preferred_provider",
+            "eq_enabled",
+            "eq_preset_id",
+            "eq_gains"
+        )
+        savedLibrariesData?.lists?.forEach { lib ->
+            lib?.id?.takeIf { it.isNotBlank() }?.let { preserved.add(it) }
+        }
+
+        ioExecutor.execute {
+            try {
+                dao.clearSearchArtistHomeCache()
+                dao.deleteAllExcept(preserved)
+                clearOldPrefsAsync(context, null)
+            } catch (e: Exception) {
+                Log.e("SharedPreferenceManager", "Error clearing API cache", e)
+            } finally {
+                if (onComplete != null) {
+                    android.os.Handler(android.os.Looper.getMainLooper()).post { onComplete() }
+                }
+            }
+        }
     }
 
     companion object {

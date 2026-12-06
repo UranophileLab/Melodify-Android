@@ -22,16 +22,9 @@ class ActivityMainArtistsItemAdapter(private val data: MutableList<ArtistsSearch
         parent: ViewGroup,
         viewType: Int
     ): ActivityMainArtistsItemAdapterViewHolder {
-        val _v = View.inflate(
-            parent.context,
-            if (viewType == 0) R.layout.activity_main_artists_item else R.layout.artists_item_shimmer,
-            null
-        )
-        _v.layoutParams = ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        return ActivityMainArtistsItemAdapterViewHolder(_v)
+        val layoutRes = if (viewType == 0) R.layout.activity_main_artists_item else R.layout.artists_item_shimmer
+        val v = android.view.LayoutInflater.from(parent.context).inflate(layoutRes, parent, false)
+        return ActivityMainArtistsItemAdapterViewHolder(v)
     }
 
     override fun onBindViewHolder(holder: ActivityMainArtistsItemAdapterViewHolder, position: Int) {
@@ -63,8 +56,8 @@ class ActivityMainArtistsItemAdapter(private val data: MutableList<ArtistsSearch
         }
 
         holder.itemView.setOnClickListener(View.OnClickListener { v: View? ->
-            val artistItem = if (position in 0 until data.size) data[position] else null ?: return@OnClickListener
-            if (artistItem == null) return@OnClickListener
+            val currentPos = holder.bindingAdapterPosition
+            val artistItem = data.getOrNull(currentPos) ?: return@OnClickListener
             val itemImages = artistItem.image
             val itemUrl = if (itemImages.isNullOrEmpty()) "" else itemImages[itemImages.size - 1]?.url ?: ""
             v?.context?.startActivity(

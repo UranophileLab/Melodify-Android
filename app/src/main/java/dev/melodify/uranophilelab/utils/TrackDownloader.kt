@@ -270,9 +270,11 @@ object TrackDownloader {
         format: DownloadFormat = DownloadFormat.M4A,
         listener: TrackDownloadListener
     ) {
-        val audioUrl = song.downloadUrl?.lastOrNull { !it?.url.isNullOrBlank() }?.url
+        val rawAudioUrl = MusicPlayerManager.getDownloadUrl(song.downloadUrl).takeIf { it.isNotBlank() }
+            ?: song.downloadUrl?.lastOrNull { !it?.url.isNullOrBlank() }?.url
             ?: if (song.id == MusicPlayerManager.MUSIC_ID && !MusicPlayerManager.SONG_URL.isNullOrBlank()) MusicPlayerManager.SONG_URL!! else ""
-        val imageUrl = song.image?.lastOrNull()?.url ?: ""
+        val audioUrl = rawAudioUrl.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
+        val imageUrl = (song.image?.lastOrNull()?.url ?: "").replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
         val title = song.name() ?: ""
         val safeTitle = sanitizeFilename(title)
         val artist = song.artists?.primary?.firstOrNull()?.name() ?: ""
@@ -289,16 +291,14 @@ object TrackDownloader {
         Thread {
             Handler(Looper.getMainLooper()).post { listener.onStarted() }
             Log.d(TAG, "Downloading [${format.label}] and embedding metadata for: $title")
+            val uniqueSuffix = System.nanoTime()
             var tempM4aFile: File? = null
             var artworkFile: File? = null
+            var transcodedFile: File? = null
 
             try {
-                tempM4aFile = File(context.cacheDir, "${safeTitle}_raw.mp4")
-                URL(audioUrl).openStream().use { inp ->
-                    FileOutputStream(tempM4aFile).use { out ->
-                        inp.copyTo(out)
-                    }
-                }
+                tempM4aFile = File(context.cacheDir, "${safeTitle}_${uniqueSuffix}_raw.mp4")
+                downloadUrlToFile(audioUrl, tempM4aFile)
 
                 val plainLyrics: String? = song.lyrics?.lyrics()?.takeIf { it.isNotBlank() }
                 val lrcLyrics: String? = runCatching {
@@ -309,14 +309,10 @@ object TrackDownloader {
                 }.getOrNull()
                 val lyricsToEmbed: String? = lrcLyrics ?: plainLyrics
 
-                artworkFile = File(context.cacheDir, "${safeTitle}_artwork.jpg")
+                artworkFile = File(context.cacheDir, "${safeTitle}_${uniqueSuffix}_artwork.jpg")
                 if (imageUrl.isNotBlank()) {
                     runCatching {
-                        URL(imageUrl).openStream().use { inp ->
-                            FileOutputStream(artworkFile).use { out ->
-                                inp.copyTo(out)
-                            }
-                        }
+                        downloadUrlToFile(imageUrl, artworkFile)
                     }
                 }
 
@@ -336,7 +332,8 @@ object TrackDownloader {
                         tempM4aFile
                     }
                     DownloadFormat.MP3 -> {
-                        val mp3File = File(context.cacheDir, "${safeTitle}.mp3")
+                        val mp3File = File(context.cacheDir, "${safeTitle}_${uniqueSuffix}.mp3")
+                        transcodedFile = mp3File
                         val session = FFmpegKit.executeWithArguments(
                             arrayOf(
                                 "-i", tempM4aFile.absolutePath,
@@ -363,7 +360,8 @@ object TrackDownloader {
                         mp3File
                     }
                     DownloadFormat.OGG -> {
-                        val oggFile = File(context.cacheDir, "${safeTitle}.ogg")
+                        val oggFile = File(context.cacheDir, "${safeTitle}_${uniqueSuffix}.ogg")
+                        transcodedFile = oggFile
                         val session = FFmpegKit.executeWithArguments(
                             arrayOf(
                                 "-i", tempM4aFile.absolutePath,
@@ -421,8 +419,30 @@ object TrackDownloader {
             } finally {
                 tempM4aFile?.let { if (it.exists()) it.delete() }
                 artworkFile?.let { if (it.exists()) it.delete() }
+                transcodedFile?.let { if (it.exists()) it.delete() }
             }
         }.start()
+    }
+
+    private fun downloadUrlToFile(urlString: String, destination: File) {
+        val conn = (URL(urlString).openConnection() as java.net.HttpURLConnection).apply {
+            connectTimeout = 15000
+            readTimeout = 30000
+            instanceFollowRedirects = true
+        }
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                throw java.io.IOException("HTTP $code downloading $urlString")
+            }
+            conn.inputStream.use { inp ->
+                FileOutputStream(destination).use { out ->
+                    inp.copyTo(out)
+                }
+            }
+        } finally {
+            conn.disconnect()
+        }
     }
 
     private fun embedTagsIntoM4a(
@@ -459,7 +479,7 @@ object TrackDownloader {
                 tag.deleteArtworkField()
                 tag.setField(artwork)
             }.onFailure { e ->
-                Log.e(TAG, "Failed to embed artwork into MP3/OGG: ${e.message}")
+                Log.e(TAG, "Failed to embed artwork into M4A: ${e.message}")
             }
         }
         audioFile.setTag(tag)
