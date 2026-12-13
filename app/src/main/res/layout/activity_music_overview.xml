@@ -50,7 +50,7 @@
                 android:text="PLAYING FROM"
                 android:textAllCaps="true"
                 android:fontFamily="@font/avenir_next_bold"
-                android:textColor="#80FFFFFF"
+                android:textColor="@color/player_playing_from_text"
                 android:textSize="@dimen/_7ssp"
                 android:letterSpacing="0.1" />
 
@@ -213,7 +213,7 @@
                     android:focusable="true"
                     android:focusableInTouchMode="true"
                     android:text="loading......."
-                    android:textColor="#B3B3B3"
+                    android:textColor="@color/textSec"
                     android:textSize="@dimen/_12ssp" />
 
             </LinearLayout>
@@ -268,7 +268,7 @@
                 android:layout_marginTop="@dimen/_4sdp"
                 android:fontFamily="@font/avenir_next_regular"
                 android:text="0:00"
-                android:textColor="#B3B3B3"
+                android:textColor="@color/textSec"
                 android:textSize="@dimen/_9ssp"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/seekbar" />
@@ -281,7 +281,7 @@
                 android:layout_marginTop="@dimen/_4sdp"
                 android:fontFamily="@font/avenir_next_regular"
                 android:text="0:00"
-                android:textColor="#B3B3B3"
+                android:textColor="@color/textSec"
                 android:textSize="@dimen/_9ssp"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/seekbar" />

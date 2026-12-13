@@ -173,7 +173,9 @@ class ApiManager(context: Context?) {
 
     fun retrieveSongById(id: String, lyrics: Boolean?, listener: RequestNetwork.RequestListener?) {
         val queryMap = HashMap<String?, Any?>()
-        queryMap["lyrics"] = lyrics
+        if (lyrics != null) {
+            queryMap["lyrics"] = lyrics
+        }
         val req = newRequestNetwork()
         req.setParams(queryMap, RequestNetworkController.REQUEST_PARAM)
         req.startRequestNetwork(

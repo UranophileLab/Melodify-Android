@@ -15,12 +15,11 @@ import dev.melodify.uranophilelab.databinding.ActivitySavedLibrariesBinding
 import dev.melodify.uranophilelab.databinding.AddNewLibraryBottomSheetBinding
 import dev.melodify.uranophilelab.records.sharedpref.SavedLibraries
 import dev.melodify.uranophilelab.records.sharedpref.SavedLibraries.Library
+import dev.melodify.uranophilelab.utils.LibraryBackupHelper
 import dev.melodify.uranophilelab.utils.SharedPreferenceManager
 import me.everything.android.ui.overscroll.OverScrollDecoratorHelper
 import dev.melodify.uranophilelab.utils.MiniPlayerHelper
 import dev.melodify.uranophilelab.utils.attachSnapHelper
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -34,22 +33,7 @@ class SavedLibrariesActivity : AppCompatActivity() {
         if (uri != null) {
             try {
                 val sharedPreferenceManager = SharedPreferenceManager.getInstance(this)
-                val savedLibrariesObj = sharedPreferenceManager.savedLibrariesData
-                val exportMap = HashMap<String, Any?>()
-                exportMap["saved_libraries"] = savedLibrariesObj
-
-                val detailsMap = HashMap<String, String>()
-                savedLibrariesObj?.lists?.forEach { lib ->
-                    if (lib != null && lib.id != null) {
-                        val detailJson = sharedPreferenceManager.getJson(lib.id)
-                        if (!detailJson.isNullOrEmpty()) {
-                            detailsMap[lib.id] = detailJson
-                        }
-                    }
-                }
-                exportMap["libraries_details"] = detailsMap
-
-                val exportJson = com.google.gson.Gson().toJson(exportMap)
+                val exportJson = LibraryBackupHelper.exportToJson(sharedPreferenceManager)
                 contentResolver.openOutputStream(uri)?.use { outputStream ->
                     outputStream.write(exportJson.toByteArray())
                 }
@@ -67,40 +51,9 @@ class SavedLibrariesActivity : AppCompatActivity() {
         if (uri != null) {
             try {
                 contentResolver.openInputStream(uri)?.use { inputStream ->
-                    val reader = BufferedReader(InputStreamReader(inputStream))
-                    val stringBuilder = StringBuilder()
-                    var line: String?
-                    while (reader.readLine().also { line = it } != null) {
-                        stringBuilder.append(line)
-                    }
-                    val importJson = stringBuilder.toString()
-                    val gson = com.google.gson.Gson()
-                    val type = object : com.google.gson.reflect.TypeToken<HashMap<String, Any?>>() {}.type
-                    val importMap = gson.fromJson<HashMap<String, Any?>>(importJson, type)
-
-                    val savedLibrariesJson = gson.toJson(importMap["saved_libraries"])
-                    val importedSavedLibraries = gson.fromJson(savedLibrariesJson, SavedLibraries::class.java)
-
-                    val detailsJson = gson.toJson(importMap["libraries_details"])
-                    val importedDetails = gson.fromJson<HashMap<String, String>>(detailsJson, object : com.google.gson.reflect.TypeToken<HashMap<String, String>>() {}.type)
-
+                    val importJson = inputStream.bufferedReader().use { it.readText() }
                     val sharedPreferenceManager = SharedPreferenceManager.getInstance(this)
-                    val currentSavedLibraries = sharedPreferenceManager.savedLibrariesData ?: SavedLibraries(ArrayList())
-                    val currentLists = currentSavedLibraries.lists ?: ArrayList()
-
-                    importedSavedLibraries?.lists?.forEach { importedLib ->
-                        if (importedLib != null && importedLib.id != null) {
-                            if (currentLists.none { it?.id == importedLib.id }) {
-                                currentLists.add(importedLib)
-                            }
-                            val detailJson = importedDetails?.get(importedLib.id)
-                            if (!detailJson.isNullOrEmpty()) {
-                                sharedPreferenceManager.putJson(importedLib.id, detailJson)
-                            }
-                        }
-                    }
-
-                    sharedPreferenceManager.savedLibrariesData = SavedLibraries(currentLists)
+                    LibraryBackupHelper.importFromJson(importJson, sharedPreferenceManager)
                     showData(sharedPreferenceManager)
                     Snackbar.make(binding!!.getRoot(), "Library imported successfully", Snackbar.LENGTH_SHORT).show()
                 }
@@ -170,7 +123,7 @@ class SavedLibrariesActivity : AppCompatActivity() {
         })
 
         binding?.importLibrary?.setOnClickListener {
-            importLauncher.launch(arrayOf("application/json"))
+            importLauncher.launch(arrayOf("*/*"))
         }
 
         binding?.exportLibrary?.setOnClickListener {

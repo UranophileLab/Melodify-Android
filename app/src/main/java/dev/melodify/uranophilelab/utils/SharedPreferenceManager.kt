@@ -264,6 +264,35 @@ class SharedPreferenceManager private constructor(context: Context) {
         return containsKey(id)
     }
 
+    fun cacheSongsIfAbsent(songs: List<SongResponse.Song>) {
+        val toCache = songs.filter { !it.id.isNullOrBlank() && !it.downloadUrl.isNullOrEmpty() }
+        if (toCache.isEmpty()) return
+        for (song in toCache) {
+            val id = song.id!!
+            if (songResponseCache.get(id) == null) {
+                songResponseCache.put(id, SongResponse(true, mutableListOf(song)))
+            }
+        }
+        ioExecutor.execute {
+            for (song in toCache) {
+                val id = song.id!!
+                try {
+                    if (!dao.exists(id)) {
+                        dao.upsert(
+                            KeyValue(
+                                id,
+                                gson.toJson(SongResponse(true, mutableListOf(song))),
+                                now()
+                            )
+                        )
+                    }
+                } catch (e: Exception) {
+                    Log.e("SharedPreferenceManager", "Error caching song $id", e)
+                }
+            }
+        }
+    }
+
     // album response by id
     fun setAlbumResponseById(id: String?, albumSearch: AlbumSearch?) {
         if (id == null) return

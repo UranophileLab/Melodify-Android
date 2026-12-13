@@ -824,6 +824,7 @@ class ListActivity : AppCompatActivity() {
         }
         val rawSongs = data.songs ?: mutableListOf()
         val songs = rawSongs.filterNotNull().filter { it.id != "dsf7m88e" && it.name != "This is a sample trailer - testing" }.toMutableList()
+        SharedPreferenceManager.getInstance(this).cacheSongsIfAbsent(songs)
         binding!!.recyclerView.setAdapter(
             ActivityListSongsItemAdapter(songs)
         )
@@ -898,6 +899,7 @@ class ListActivity : AppCompatActivity() {
         }
         val rawSongs = data.songs ?: mutableListOf()
         val songs = rawSongs.filterNotNull().filter { it.id != "dsf7m88e" && it.name != "This is a sample trailer - testing" }.toMutableList()
+        SharedPreferenceManager.getInstance(this).cacheSongsIfAbsent(songs)
         binding!!.recyclerView.setAdapter(
             ActivityListSongsItemAdapter(songs)
         )

@@ -32,6 +32,7 @@
     <color name="text_dark">#FFFFFF</color>
     <color name="text_secondary_light">#B3B3B3</color>
     <color name="text_secondary_dark">#B3B3B3</color>
+    <color name="player_playing_from_text">#80FFFFFF</color>
 
     <!-- Divider and accent colors -->
     <color name="divider_light">#E0E0E0</color>

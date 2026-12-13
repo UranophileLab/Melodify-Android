@@ -93,12 +93,15 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
     var binding: ActivityMusicOverviewBinding? = null
     private var SONG_URL = ""
     private var ID_FROM_EXTRA: String? = ""
+    private var pendingTrackId: String? = null
+    private var currentRequestedId: String? = null
     private var IMAGE_URL: String? = ""
     var musicService: MusicService? = null
     private var currentLyricsList: List<Pair<Long, String>>? = null
     private var lyricsAdapter: LyricsAdapter? = null
     private var currentLyricsRecyclerView: androidx.recyclerview.widget.RecyclerView? = null
     private var lastTrackIdForLyrics: String? = null
+    private var lyricsJob: kotlinx.coroutines.Job? = null
     private var isUserSeeking = false
     private var lastLyricItemClickedTime = 0L
     private var lastLyricsToggledTime = 0L
@@ -291,13 +294,17 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
                             HapticUtil.tap(binding?.root)
                             binding!!.nextIcon.alpha = 0.5f
                             binding!!.nextIcon.animate().alpha(1.0f).setDuration(200).start()
+                            pendingTrackId = null
                             MusicPlayerManager.nextTrack()
+                            currentRequestedId = MusicPlayerManager.MUSIC_ID
                         } else {
                             // Swipe right → previous
                             HapticUtil.tap(binding?.root)
                             binding!!.prevIcon.alpha = 0.5f
                             binding!!.prevIcon.animate().alpha(1.0f).setDuration(200).start()
+                            pendingTrackId = null
                             MusicPlayerManager.prevTrack()
+                            currentRequestedId = MusicPlayerManager.MUSIC_ID
                         }
                         return true
                     }
@@ -419,7 +426,9 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
                 binding!!.nextIcon.animate().alpha(1.0f).setDuration(200).start()
 
                 // Call next track method
+                pendingTrackId = null
                 MusicPlayerManager.nextTrack()
+                currentRequestedId = MusicPlayerManager.MUSIC_ID
 
                 // Update UI state
                 updateSeekbar()
@@ -478,7 +487,9 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
                         .show()
                 } else {
                     // Call previous track method
+                    pendingTrackId = null
                     MusicPlayerManager.prevTrack()
+                    currentRequestedId = MusicPlayerManager.MUSIC_ID
                     if (isDebugMode) Toast.makeText(
                         this@MusicOverviewActivity,
                         "Playing previous track",
@@ -601,7 +612,7 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
 
         binding?.favoriteIcon?.setOnClickListener { v ->
             HapticUtil.confirm(v)
-            val songId = if (!MusicPlayerManager.MUSIC_ID.isNullOrEmpty()) MusicPlayerManager.MUSIC_ID else ID_FROM_EXTRA
+            val songId = activeTrackId()
             if (songId.isNullOrEmpty()) return@setOnClickListener
 
             val (finalTitle, primaryArtist, coverUrl) = getCurrentTrackMetadata()
@@ -668,7 +679,7 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
 
             _binding.addToLibrary.setOnClickListener(View.OnClickListener {
                 bottomSheetDialog.dismiss()
-                val songId = if (!MusicPlayerManager.MUSIC_ID.isNullOrEmpty()) MusicPlayerManager.MUSIC_ID else ID_FROM_EXTRA
+                val songId = activeTrackId()
                 if (songId.isNullOrEmpty()) return@OnClickListener
                 val (finalTitle, primaryArtist, coverUrl) = getCurrentTrackMetadata()
                 AnimatedMenuHelper.showAddToPlaylistDialog(
@@ -859,16 +870,42 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
     fun showData() {
         val apiManager = ApiManager(this)
         val ID = intent.getStringExtra("id") ?: intent.extras?.getString("id", "") ?: ""
-        if (ID.isEmpty()) return
+        if (ID.isEmpty()) {
+            pendingTrackId = null
+            currentRequestedId = null
+            return
+        }
         ID_FROM_EXTRA = ID
+        currentRequestedId = ID
+        val isTargetAlreadyLoaded = MusicPlayerManager.MUSIC_ID == ID &&
+            MusicPlayerManager.player != null &&
+            MusicPlayerManager.player?.playbackState != Player.STATE_IDLE
+        pendingTrackId = if (isTargetAlreadyLoaded) null else ID
+
         updateFavoriteStatus()
-        // ((ApplicationClass)getApplicationContext()).setMusicDetails(null,null,null,ID);
-        if (MusicPlayerManager.MUSIC_ID == ID) {
+        if (isTargetAlreadyLoaded) {
             updateSeekbar()
             if (MusicPlayerManager.player?.isPlaying == true) binding!!.playPauseImage.setImageResource(
                 R.drawable.baseline_pause_24
             )
             else binding!!.playPauseImage.setImageResource(R.drawable.play_arrow_24px)
+        }
+
+        val prepareLoadingUiForPendingTrack = {
+            mSongResponse = null
+            SHARE_URL = ""
+            artistsList.clear()
+            lyricsJob?.cancel()
+            lastTrackIdForLyrics = null
+            currentLyricsList = null
+            lyricsAdapter = null
+            currentLyricsRecyclerView = null
+            currentLoadedImageUrl = null
+            binding?.lyricsRecycler?.visibility = View.GONE
+            binding?.coverImageCard?.visibility = View.VISIBLE
+            binding?.title?.text = "loading..."
+            binding?.description?.text = ""
+            binding?.headerTitle?.text = getString(R.string.app_name)
         }
 
         val requestListener: RequestNetwork.RequestListener =
@@ -878,23 +915,27 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
                     response: String?,
                     responseHeaders: HashMap<String?, Any?>?
                 ) {
-                    if (isFinishing || isDestroyed || binding == null) return
                     lifecycleScope.launch(Dispatchers.IO) {
                         val songResponse = try {
                             Gson().fromJson(response, SongResponse::class.java)
                         } catch (e: Exception) { null }
 
+                        if (songResponse != null && songResponse.success) {
+                            SharedPreferenceManager.getInstance(applicationContext)
+                                .setSongResponseById(ID, songResponse)
+                        }
+
                         withContext(Dispatchers.Main) {
                             if (isFinishing || isDestroyed || binding == null) return@withContext
+                            if (currentRequestedId != null && currentRequestedId != ID) return@withContext
                             if (songResponse != null && songResponse.success) {
                                 onSongFetched(songResponse)
-                                SharedPreferenceManager.getInstance(this@MusicOverviewActivity)
-                                    .setSongResponseById(ID, songResponse)
                             } else {
                                 val cached = SharedPreferenceManager.getInstance(this@MusicOverviewActivity).getSongResponseById(ID)
                                 if (cached != null) {
                                     onSongFetched(cached)
                                 } else {
+                                    if (pendingTrackId == ID) pendingTrackId = null
                                     finish()
                                 }
                             }
@@ -904,10 +945,12 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
 
                 override fun onErrorResponse(tag: String?, message: String?) {
                     if (isFinishing || isDestroyed || binding == null) return
+                    if (currentRequestedId != null && currentRequestedId != ID) return
                     val cached = SharedPreferenceManager.getInstance(this@MusicOverviewActivity).getSongResponseById(ID)
                     if (cached != null) {
                         onSongFetched(cached)
                     } else {
+                        if (pendingTrackId == ID) pendingTrackId = null
                         Toast.makeText(this@MusicOverviewActivity, message, Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -917,12 +960,15 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
             MusicPlayerManager.trackQueue = ArrayList(mutableListOf<String?>(ID))
         }
         if ((ID.startsWith("http") || ID.startsWith("www")) && ID.contains("jiosaavn.com")) {
+            if (!isTargetAlreadyLoaded) prepareLoadingUiForPendingTrack()
             apiManager.retrieveSongByLink(ID, requestListener)
         } else {
             val cached = SharedPreferenceManager.getInstance(this@MusicOverviewActivity).getSongResponseById(ID)
             if (cached != null) {
+                pendingTrackId = null
                 onSongFetched(cached)
             } else {
+                if (!isTargetAlreadyLoaded) prepareLoadingUiForPendingTrack()
                 apiManager.retrieveSongById(ID, null, requestListener)
             }
         }
@@ -932,9 +978,13 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
 
     private fun onSongFetched(songResponse: SongResponse, forced: Boolean = false) {
         if (isFinishing || isDestroyed || binding == null) return
+        pendingTrackId = null
         mSongResponse = songResponse
         MusicPlayerManager.CURRENT_TRACK = mSongResponse
         val song = songResponse.data?.getOrNull(0) ?: return
+        val targetSongId = song.id?.takeIf { it.isNotBlank() } ?: ID_FROM_EXTRA
+        ID_FROM_EXTRA = targetSongId
+        currentRequestedId = targetSongId
         
         val primaryArtistName = song.artists?.primary?.firstOrNull()?.name()
         val albumName = song.album?.name()
@@ -960,7 +1010,7 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
         val primaryArtist = if (artistsList.size > 0) artistsList[0].name() else ""
         SharedPreferenceManager.getInstance(this).addSongToHistory(
             SongHistoryItem(
-                id = song.id ?: ID_FROM_EXTRA,
+                id = targetSongId,
                 title = song.name(),
                 artist = primaryArtist,
                 imageUrl = IMAGE_URL
@@ -969,15 +1019,14 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
 
         updateFavoriteStatus()
 
-        val targetSongId = song.id ?: ID_FROM_EXTRA
-        val isSameTrackAlreadyLoaded = MusicPlayerManager.MUSIC_ID == ID_FROM_EXTRA &&
+        val isSameTrackAlreadyLoaded = MusicPlayerManager.MUSIC_ID == targetSongId &&
             MusicPlayerManager.player != null &&
             MusicPlayerManager.player?.playbackState != Player.STATE_IDLE
 
         if (!isSameTrackAlreadyLoaded || forced) {
             MusicPlayerManager.setMusicDetails(
                 IMAGE_URL, binding!!.title.text.toString(),
-                binding!!.description.text.toString(), ID_FROM_EXTRA
+                binding!!.description.text.toString(), targetSongId
             )
             MusicPlayerManager.resolveStreamAndPlay(song, this)
         }
@@ -1003,7 +1052,8 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
         val durationInSecs = (song.duration ?: -1.0).toInt()
         val artistName = if (!song.artists?.primary.isNullOrEmpty()) song.artists.primary[0]?.name() ?: "" else ""
         
-        lifecycleScope.launch(Dispatchers.IO) {
+        lyricsJob?.cancel()
+        lyricsJob = lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val fetchedLyrics = com.samyak.lrclib.LrcLib.getLyrics(
                     title = song.name(),
@@ -1036,6 +1086,8 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
                         Log.i(TAG, "No lyrics found for this song")
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to fetch lyrics", e)
             }
@@ -1248,6 +1300,17 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
         mHandler.removeCallbacks(mUpdateTimeTask)
         if (isFinishing || isDestroyed || binding == null) return
 
+        val awaitingId = pendingTrackId
+        if (!awaitingId.isNullOrBlank()) {
+            if (MusicPlayerManager.MUSIC_ID != awaitingId) {
+                if (!isFinishing && !isDestroyed) {
+                    mHandler.postDelayed(mUpdateTimeTask, 1000)
+                }
+                return
+            }
+            pendingTrackId = null
+        }
+
         val playerImage = MusicPlayerManager.IMAGE_URL
         if (!playerImage.isNullOrBlank() && playerImage != "<shimmer>") {
             IMAGE_URL = playerImage
@@ -1367,6 +1430,8 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
 
             runOnUiThread {
                 val b = binding ?: return@runOnUiThread
+                pendingTrackId = null
+                currentRequestedId = MusicPlayerManager.MUSIC_ID
                 b.nextIcon.alpha = 0.5f
                 b.nextIcon.animate().alpha(1.0f).setDuration(200).start()
 
@@ -1394,6 +1459,8 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
 
             runOnUiThread {
                 val b = binding ?: return@runOnUiThread
+                pendingTrackId = null
+                currentRequestedId = MusicPlayerManager.MUSIC_ID
                 b.prevIcon.alpha = 0.5f
                 b.prevIcon.animate().alpha(1.0f).setDuration(200).start()
 
@@ -1432,8 +1499,16 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
         MusicPlayerManager.showNotification()
     }
 
+    private fun activeTrackId(): String? {
+        return when {
+            !pendingTrackId.isNullOrBlank() -> pendingTrackId
+            !MusicPlayerManager.MUSIC_ID.isNullOrEmpty() -> MusicPlayerManager.MUSIC_ID
+            else -> ID_FROM_EXTRA
+        }
+    }
+
     private fun updateFavoriteStatus() {
-        val songId = if (!MusicPlayerManager.MUSIC_ID.isNullOrEmpty()) MusicPlayerManager.MUSIC_ID else ID_FROM_EXTRA
+        val songId = activeTrackId()
         if (songId.isNullOrEmpty() || binding == null) return
         val prefs = SharedPreferenceManager.getInstance(this)
         val isFav = prefs.isFavorite(songId)
