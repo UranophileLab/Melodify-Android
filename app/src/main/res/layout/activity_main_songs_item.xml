@@ -4,43 +4,39 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
+    android:layout_marginEnd="@dimen/_10sdp"
     android:clickable="true"
-    android:focusable="true"
-    android:foreground="?attr/selectableItemBackground"
     android:clipChildren="false"
     android:clipToPadding="false"
-    android:layout_marginHorizontal="@dimen/_2sdp"
-    android:layout_marginVertical="@dimen/_2sdp">
+    android:focusable="true">
 
-    <androidx.constraintlayout.widget.ConstraintLayout
-        android:layout_width="@dimen/_103sdp"
+    <LinearLayout
+        android:layout_width="@dimen/_120sdp"
         android:layout_height="wrap_content"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:padding="@dimen/_4sdp">
+        android:orientation="vertical">
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardView"
-            android:layout_width="@dimen/_95sdp"
-            android:layout_height="@dimen/_95sdp"
-            android:layout_margin="@dimen/_4sdp"
+            android:layout_width="@dimen/_120sdp"
+            android:layout_height="@dimen/_120sdp"
+            android:foreground="?attr/selectableItemBackground"
             android:stateListAnimator="@null"
-            app:cardCornerRadius="@dimen/_14sdp"
-            app:cardElevation="@dimen/_4sdp"
-            app:cardMaxElevation="@dimen/_6sdp"
-            app:strokeWidth="1dp"
-            app:strokeColor="#1FFFFFFF"
+            app:cardBackgroundColor="@color/home_shimmer_surface"
+            app:cardCornerRadius="@dimen/_12sdp"
+            app:cardElevation="@dimen/_2sdp"
+            app:cardMaxElevation="@dimen/_4sdp"
             app:cardPreventCornerOverlap="false"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent">
+            app:strokeColor="@color/home_card_stroke"
+            app:strokeWidth="0.75dp">
 
             <ImageView
                 android:id="@+id/coverImage"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:background="@color/home_shimmer_surface"
                 android:scaleType="centerCrop"
-                android:background="@color/spotify_dark_green"
                 tools:srcCompat="@drawable/ic_launcher_foreground" />
 
             <ImageView
@@ -48,53 +44,47 @@
                 android:layout_width="@dimen/_22sdp"
                 android:layout_height="@dimen/_22sdp"
                 android:layout_gravity="top|end"
-                android:layout_margin="@dimen/_5sdp"
+                android:layout_margin="@dimen/_6sdp"
                 android:background="@drawable/bg_circular_artwork"
-                android:backgroundTint="#70000000"
+                android:backgroundTint="#5C000000"
                 android:clickable="true"
+                android:contentDescription="More options"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:padding="@dimen/_3sdp"
-                android:src="@drawable/more_vert_24px"
-                app:tint="@android:color/white"
-                android:contentDescription="More options" />
+                android:src="@drawable/more_horiz_24px"
+                app:tint="@android:color/white" />
 
         </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:id="@+id/albumTitle"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/_6sdp"
+            android:ellipsize="end"
             android:fontFamily="@font/avenir_next_bold"
-            android:gravity="center"
-            android:text="Album Name"
+            android:gravity="start"
+            android:includeFontPadding="false"
+            android:maxLines="1"
             android:textColor="@color/text_light"
-            android:textSize="@dimen/_12ssp"
-            android:scrollHorizontally="true"
-            android:ellipsize="marquee"
-            android:singleLine="true"
-            app:layout_constraintEnd_toEndOf="@+id/cardView"
-            app:layout_constraintStart_toStartOf="@+id/cardView"
-            app:layout_constraintTop_toBottomOf="@+id/cardView" />
+            android:textSize="@dimen/_11ssp"
+            tools:text="Track Title" />
 
         <TextView
             android:id="@+id/albumSubTitle"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/_2sdp"
-            android:gravity="center"
-            android:text="Album Description"
+            android:ellipsize="end"
             android:fontFamily="@font/avenir_next_regular"
+            android:gravity="start"
+            android:includeFontPadding="false"
+            android:maxLines="1"
             android:textColor="@color/textSec"
-            android:textSize="@dimen/_10ssp"
-            android:scrollHorizontally="true"
-            android:ellipsize="marquee"
-            android:singleLine="true"
-            app:layout_constraintEnd_toEndOf="@+id/cardView"
-            app:layout_constraintStart_toStartOf="@+id/cardView"
-            app:layout_constraintTop_toBottomOf="@+id/albumTitle" />
+            android:textSize="@dimen/_9ssp"
+            tools:text="Artist · 2026" />
 
-    </androidx.constraintlayout.widget.ConstraintLayout>
+    </LinearLayout>
 
 </FrameLayout>

@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="@dimen/_178sdp"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="@dimen/_10sdp"
+    android:clickable="true"
+    android:focusable="true"
+    android:orientation="vertical"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <!-- Category Eyebrow Label (e.g. "Made for You", "Top Pick", "New Release") -->
+    <TextView
+        android:id="@+id/hero_eyebrow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/_5sdp"
+        android:ellipsize="end"
+        android:fontFamily="@font/avenir_next_regular"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/textSec"
+        android:textSize="@dimen/_10ssp"
+        tools:text="Made for You" />
+
+    <!-- Tall Apple Music-style Vertical Editorial Card -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/hero_card"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/_228sdp"
+        android:foreground="?attr/selectableItemBackground"
+        android:stateListAnimator="@null"
+        app:cardBackgroundColor="@color/home_hero_default_footer"
+        app:cardCornerRadius="@dimen/_16sdp"
+        app:cardElevation="@dimen/_4sdp"
+        app:cardMaxElevation="@dimen/_6sdp"
+        app:cardPreventCornerOverlap="false"
+        app:strokeColor="@color/home_card_stroke"
+        app:strokeWidth="0.75dp">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <!-- Full-bleed Upper Artwork -->
+            <ImageView
+                android:id="@+id/coverImage"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:background="@color/home_shimmer_surface"
+                android:contentDescription="Featured artwork"
+                android:scaleType="centerCrop"
+                app:layout_constraintBottom_toTopOf="@+id/hero_footer"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                tools:srcCompat="@drawable/ic_launcher_foreground" />
+
+            <!-- Subtle bottom edge blend from artwork into colored footer -->
+            <View
+                android:id="@+id/hero_artwork_scrim"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/_28sdp"
+                app:layout_constraintBottom_toBottomOf="@+id/coverImage"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent" />
+
+            <!-- Minimal Floating More Button -->
+            <ImageView
+                android:id="@+id/more"
+                android:layout_width="@dimen/_24sdp"
+                android:layout_height="@dimen/_24sdp"
+                android:layout_margin="@dimen/_8sdp"
+                android:background="@drawable/bg_circular_artwork"
+                android:backgroundTint="#5C000000"
+                android:clickable="true"
+                android:contentDescription="More options"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:padding="@dimen/_4sdp"
+                android:src="@drawable/more_horiz_24px"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:tint="@android:color/white" />
+
+            <!-- Palette-tinted Solid Editorial Footer Band -->
+            <LinearLayout
+                android:id="@+id/hero_footer"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/_64sdp"
+                android:background="@color/home_hero_default_footer"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/_12sdp"
+                android:paddingVertical="@dimen/_8sdp"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent">
+
+                <TextView
+                    android:id="@+id/albumTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/avenir_next_bold"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="2"
+                    android:textColor="@android:color/white"
+                    android:textSize="@dimen/_12ssp"
+                    tools:text="Station: Featured Mix" />
+
+                <TextView
+                    android:id="@+id/albumSubTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/_3sdp"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/avenir_next_regular"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="@dimen/_9ssp"
+                    tools:text="Personalized for you" />
+
+            </LinearLayout>
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+    </com.google.android.material.card.MaterialCardView>
+
+</LinearLayout>

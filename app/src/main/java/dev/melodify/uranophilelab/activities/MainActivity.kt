@@ -27,6 +27,7 @@ import dev.melodify.uranophilelab.R
 import dev.melodify.uranophilelab.adapters.ActivityListSongsItemAdapter
 import dev.melodify.uranophilelab.adapters.ActivityMainAlbumItemAdapter
 import dev.melodify.uranophilelab.adapters.ActivityMainArtistsItemAdapter
+import dev.melodify.uranophilelab.adapters.ActivityMainHeroAdapter
 import dev.melodify.uranophilelab.adapters.ActivityMainPlaylistAdapter
 import dev.melodify.uranophilelab.adapters.ActivityMainPopularSongs
 import dev.melodify.uranophilelab.adapters.ActivityMainTrendingAdapter
@@ -72,12 +73,14 @@ class MainActivity : AppCompatActivity() {
     private var recommendationTitle: String = "Recommended For You"
     private var recommendationSubtitle: String = "Tailored track recommendations"
     private var pendingHomeRequests: Int = 0
+    private var isFetchingHomeData: Boolean = false
 
     private fun onHomeRequestFinished() {
         if (pendingHomeRequests > 0) {
             pendingHomeRequests--
         }
         if (pendingHomeRequests <= 0) {
+            isFetchingHomeData = false
             binding?.refreshLayout?.isRefreshing = false
         }
     }
@@ -85,7 +88,9 @@ class MainActivity : AppCompatActivity() {
     var networkChangeReceiver: NetworkChangeReceiver =
         NetworkChangeReceiver(object : NetworkStatusListener {
             override fun onNetworkConnected() {
-                if (songs.isEmpty() || newReleaseSongs.isEmpty() || artists.isEmpty() || albums.isEmpty() || playlists.isEmpty()) showData()
+                if (!isFetchingHomeData && (songs.isEmpty() || newReleaseSongs.isEmpty() || artists.isEmpty() || albums.isEmpty() || playlists.isEmpty())) {
+                    showData()
+                }
             }
 
             override fun onNetworkDisconnected() {
@@ -106,6 +111,7 @@ class MainActivity : AppCompatActivity() {
         BaseApplicationClass.updateTheme(this)
 
         val initialToolbarPaddingTop = inflatedBinding.toolbar.paddingTop
+        val initialContentPaddingBottom = inflatedBinding.homeContentContainer.paddingBottom
         val initialBottomNavBarMarginBottom = (inflatedBinding.bottomNavBar?.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
 
         ViewCompat.setOnApplyWindowInsetsListener(inflatedBinding.main) { _, insets ->
@@ -118,6 +124,15 @@ class MainActivity : AppCompatActivity() {
                 inflatedBinding.toolbar.paddingRight,
                 inflatedBinding.toolbar.paddingBottom
             )
+
+            inflatedBinding.homeContentContainer.let { container ->
+                container.setPadding(
+                    container.paddingLeft,
+                    container.paddingTop,
+                    container.paddingRight,
+                    initialContentPaddingBottom + navBarInset
+                )
+            }
 
             inflatedBinding.bottomNavBar?.let { bar ->
                 val lp = bar.layoutParams as? ViewGroup.MarginLayoutParams
@@ -220,7 +235,8 @@ class MainActivity : AppCompatActivity() {
             if (hasItems) View.VISIBLE else View.GONE
         if (savedLibraries != null) {
             currentBinding.savedRecyclerView.adapter = SavedLibrariesAdapter(
-                savedLibraries.lists ?: mutableListOf()
+                savedLibraries.lists ?: mutableListOf(),
+                isHorizontalCard = true
             )
         }
     }
@@ -263,7 +279,7 @@ class MainActivity : AppCompatActivity() {
             currentBinding.recommendationsTitle?.text = title
             currentBinding.recommendationsSubtitle?.text = subtitle
 
-            val recAdapter = ActivityMainPopularSongs(recommendedSongs)
+            val recAdapter = ActivityMainHeroAdapter(recommendedSongs)
             currentBinding.recommendationsRecyclerView?.adapter = recAdapter
             recAdapter.notifyDataSetChanged()
         }
@@ -310,6 +326,7 @@ class MainActivity : AppCompatActivity() {
         val playlistQuery = playlistSeeds.random()
 
         val apiManager = ApiManager(this)
+        isFetchingHomeData = true
         pendingHomeRequests = 7
 
         fun syncAndDisplayNewReleases() {
@@ -533,6 +550,7 @@ class MainActivity : AppCompatActivity() {
                         Log.i(TAG, "onResponse: $response")
                         if (playlistsSearch?.success == true) {
                             val resultsList = playlistsSearch.data?.results ?: emptyList()
+                            playlists.clear()
                             for (results in resultsList) {
                                 if (results == null) continue
                                 val imageList = results.image
@@ -571,7 +589,7 @@ class MainActivity : AppCompatActivity() {
         val currentBinding = binding ?: return
         val dataShimmer: MutableList<AlbumItem?> = ArrayList()
         val artistsShimmer: MutableList<ArtistsSearch.Data.Results?> = ArrayList()
-        for (i in 0..10) {
+        for (i in 0..9) {
             dataShimmer.add(AlbumItem("<shimmer>", "<shimmer>", "<shimmer>", "<shimmer>"))
             artistsShimmer.add(
                 ArtistsSearch.Data.Results(
@@ -584,12 +602,12 @@ class MainActivity : AppCompatActivity() {
                 )
             )
         }
-        currentBinding.recommendationsRecyclerView?.adapter = ActivityMainAlbumItemAdapter(dataShimmer)
+        currentBinding.recommendationsRecyclerView?.adapter = ActivityMainHeroAdapter(dataShimmer)
         currentBinding.newReleasesRecyclerView?.adapter = ActivityMainAlbumItemAdapter(dataShimmer)
         currentBinding.popularSongsRecyclerView.adapter = ActivityMainAlbumItemAdapter(dataShimmer)
         currentBinding.popularAlbumsRecyclerView.adapter = ActivityMainAlbumItemAdapter(dataShimmer)
         currentBinding.popularArtistsRecyclerView?.adapter = ActivityMainArtistsItemAdapter(artistsShimmer)
-        currentBinding.playlistRecyclerView.adapter = ActivityMainPlaylistAdapter(dataShimmer)
+        currentBinding.playlistRecyclerView.adapter = ActivityMainPlaylistAdapter(dataShimmer.take(6).toMutableList())
     }
 
     private fun isFromThisYear(song: SongResponse.Song?, targetYear: Int): Boolean {
@@ -803,6 +821,9 @@ class MainActivity : AppCompatActivity() {
                 R.id.nav_home -> {
                     binding?.nestedScrollView?.smoothScrollTo(0, 0)
                 }
+                R.id.nav_favorites -> {
+                    startActivity(Intent(this, FavoritesActivity::class.java))
+                }
                 R.id.nav_search -> {
                     startActivity(Intent(this, SearchActivity::class.java))
                 }
@@ -821,7 +842,8 @@ class MainActivity : AppCompatActivity() {
             in 17..22 -> "Good Evening"
             else -> "Good Night"
         }
-        binding?.greetingText?.text = greeting
+        binding?.greetingText?.text = "Home"
+        binding?.subGreetingText?.text = greeting
     }
 
     private fun showRecommendationsBottomSheet() {

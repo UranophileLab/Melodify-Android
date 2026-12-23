@@ -156,25 +156,38 @@ object MiniPlayerHelper {
 
         (activity as? ListActivity)?.updatePlayerControlsState()
         
-        val bgCardColor = getDarkenedCardColor(MusicPlayerManager.IMAGE_BG_COLOR)
+        val isNightMode = (activity.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+        val bgCardColor = if (isNightMode) {
+            getDarkenedGlassColor(MusicPlayerManager.IMAGE_BG_COLOR)
+        } else {
+            ContextCompat.getColor(activity, R.color.glass_pill_background)
+        }
+        val strokeColor = ContextCompat.getColor(activity, R.color.glass_pill_stroke)
+        val primaryTextColor = ContextCompat.getColor(activity, R.color.glass_text_primary)
+        val secondaryTextColor = ContextCompat.getColor(activity, R.color.glass_text_secondary)
+        val iconColor = ContextCompat.getColor(activity, R.color.glass_icon_primary)
+
         val density = activity.resources.displayMetrics.density
         if (playBar is com.google.android.material.card.MaterialCardView) {
             playBar.setCardBackgroundColor(bgCardColor)
-            playBar.strokeColor = Color.parseColor("#38FFFFFF")
-            playBar.strokeWidth = (density * 1.2f).toInt().coerceAtLeast(1)
-            playBar.radius = density * 28f
+            playBar.strokeColor = strokeColor
+            playBar.strokeWidth = (density * 1.0f).toInt().coerceAtLeast(1)
+            playBar.radius = density * 999f
         } else {
             val gradientDrawable = GradientDrawable()
             gradientDrawable.setColor(bgCardColor)
-            gradientDrawable.cornerRadius = density * 28f
-            gradientDrawable.setStroke((density * 1.2f).toInt().coerceAtLeast(1), Color.parseColor("#38FFFFFF"))
+            gradientDrawable.cornerRadius = density * 999f
+            gradientDrawable.setStroke((density * 1.0f).toInt().coerceAtLeast(1), strokeColor)
             playBar.background = gradientDrawable
         }
-        
-        titleText?.setTextColor(Color.WHITE)
-        descText?.setTextColor(Color.parseColor("#B3B3B3"))
-        
-        val tintList = ColorStateList.valueOf(Color.WHITE)
+
+        titleText?.setTextColor(primaryTextColor)
+        descText?.setTextColor(secondaryTextColor)
+
+        val tintList = ColorStateList.valueOf(iconColor)
         playPauseIcon?.imageTintList = tintList
         prevIcon?.imageTintList = tintList
         nextIcon?.imageTintList = tintList
@@ -189,7 +202,6 @@ object MiniPlayerHelper {
             } else {
                 progressBar.progress = 0
             }
-            // Tint the progress bar with brand red accent
             progressBar.progressTintList = ColorStateList.valueOf(ContextCompat.getColor(progressBar.context, R.color.spotify_green))
         }
     }
@@ -325,11 +337,11 @@ object MiniPlayerHelper {
         bottomSheetDialog.show()
     }
 
-    private fun getDarkenedCardColor(color: Int): Int {
+    private fun getDarkenedGlassColor(color: Int): Int {
         val hsv = FloatArray(3)
         Color.colorToHSV(color, hsv)
-        hsv[2] = (hsv[2] * 0.22f).coerceIn(0.08f, 0.16f)
+        hsv[2] = (hsv[2] * 0.24f).coerceIn(0.08f, 0.16f)
         val base = Color.HSVToColor(hsv)
-        return Color.argb(0xCC, Color.red(base), Color.green(base), Color.blue(base))
+        return Color.argb(0xC4, Color.red(base), Color.green(base), Color.blue(base))
     }
 }

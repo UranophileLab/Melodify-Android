@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Floating mini-player card layout (Auris Liquid Glass Stadium Capsule)
+  Floating mini-player card layout (Liquid Glass Stadium Capsule — Apple Music iOS 26 style)
 -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -9,61 +9,64 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="@dimen/_14sdp"
-    android:layout_marginBottom="@dimen/_6sdp"
-    app:cardBackgroundColor="@color/glass_pill_background"
-    app:cardCornerRadius="999dp"
-    app:cardElevation="@dimen/_8sdp"
-    app:cardMaxElevation="@dimen/_12sdp"
-    app:cardPreventCornerOverlap="false"
-    app:strokeWidth="1dp"
-    app:strokeColor="@color/glass_pill_stroke"
-    app:rippleColor="@color/glass_pill_rim_highlight"
+    android:layout_marginBottom="@dimen/_2sdp"
     android:clickable="true"
     android:focusable="true"
     android:visibility="gone"
+    app:cardBackgroundColor="@color/glass_pill_background"
+    app:cardCornerRadius="999dp"
+    app:cardElevation="@dimen/_10sdp"
+    app:cardMaxElevation="@dimen/_14sdp"
+    app:cardPreventCornerOverlap="false"
+    app:rippleColor="@color/glass_pill_rim_highlight"
+    app:strokeColor="@color/glass_pill_stroke"
+    app:strokeWidth="1dp"
     tools:visibility="visible">
 
-    <!-- Container for content and bottom progress bar -->
+    <!-- Container for content and subtle bottom progress bar -->
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_auris_glass_sheen">
 
         <!-- Main content row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="@dimen/_8sdp"
-            android:paddingVertical="@dimen/_5sdp"
-            android:gravity="center_vertical">
+            android:paddingStart="@dimen/_8sdp"
+            android:paddingTop="@dimen/_6sdp"
+            android:paddingEnd="@dimen/_10sdp"
+            android:paddingBottom="@dimen/_6sdp">
 
-            <!-- Auris-style rounded square album thumbnail -->
+            <!-- Crisp rounded square album thumbnail -->
             <com.google.android.material.card.MaterialCardView
-                android:layout_width="@dimen/_38sdp"
-                android:layout_height="@dimen/_38sdp"
-                app:cardBackgroundColor="@android:color/transparent"
-                app:cardCornerRadius="@dimen/_10sdp"
+                android:layout_width="@dimen/_34sdp"
+                android:layout_height="@dimen/_34sdp"
+                app:cardBackgroundColor="@color/home_shimmer_surface"
+                app:cardCornerRadius="@dimen/_8sdp"
                 app:cardElevation="0dp"
-                app:strokeWidth="1dp"
-                app:strokeColor="#33FFFFFF">
+                app:strokeColor="@color/home_card_stroke"
+                app:strokeWidth="0.75dp">
 
                 <ImageView
                     android:id="@+id/play_bar_cover_image"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:scaleType="centerCrop"
-                    android:background="@color/spotify_dark_green"
-                    android:contentDescription="Mini Player Cover Image" />
+                    android:background="@color/home_shimmer_surface"
+                    android:contentDescription="Mini Player Cover Image"
+                    android:scaleType="centerCrop" />
 
             </com.google.android.material.card.MaterialCardView>
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
                 android:layout_marginStart="@dimen/_10sdp"
                 android:layout_marginEnd="@dimen/_8sdp"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -76,21 +79,22 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:singleLine="true"
                         android:ellipsize="marquee"
-                        android:marqueeRepeatLimit="marquee_forever"
-                        android:scrollHorizontally="true"
                         android:focusable="true"
                         android:focusableInTouchMode="true"
-                        android:text="@string/app_name"
                         android:fontFamily="@font/avenir_next_bold"
-                        android:textColor="@android:color/white"
+                        android:includeFontPadding="false"
+                        android:marqueeRepeatLimit="marquee_forever"
+                        android:scrollHorizontally="true"
+                        android:singleLine="true"
+                        android:text="@string/app_name"
+                        android:textColor="@color/glass_text_primary"
                         android:textSize="@dimen/_11ssp" />
 
                     <dev.melodify.uranophilelab.utils.customview.AnimatedEqualizerView
                         android:id="@+id/play_bar_equalizer"
-                        android:layout_width="@dimen/_13sdp"
-                        android:layout_height="@dimen/_11sdp"
+                        android:layout_width="@dimen/_12sdp"
+                        android:layout_height="@dimen/_10sdp"
                         android:layout_marginStart="@dimen/_5sdp"
                         android:visibility="gone"
                         tools:visibility="visible" />
@@ -101,21 +105,22 @@
                     android:id="@+id/play_bar_music_desc"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/_1sdp"
-                    android:singleLine="true"
+                    android:layout_marginTop="@dimen/_2sdp"
                     android:ellipsize="marquee"
-                    android:marqueeRepeatLimit="marquee_forever"
-                    android:scrollHorizontally="true"
                     android:focusable="true"
                     android:focusableInTouchMode="true"
-                    android:text="@string/app_name"
                     android:fontFamily="@font/avenir_next_regular"
-                    android:textColor="#B3FFFFFF"
+                    android:includeFontPadding="false"
+                    android:marqueeRepeatLimit="marquee_forever"
+                    android:scrollHorizontally="true"
+                    android:singleLine="true"
+                    android:text="@string/app_name"
+                    android:textColor="@color/glass_text_secondary"
                     android:textSize="@dimen/_9ssp" />
 
             </LinearLayout>
 
-            <!-- Transport Controls (Auris minimal style: Play/Pause and Next) -->
+            <!-- Minimal Transport Controls: Play/Pause + Skip Next -->
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -124,15 +129,15 @@
 
                 <ImageView
                     android:id="@+id/play_bar_play_pause_icon"
-                    android:layout_width="@dimen/_34sdp"
-                    android:layout_height="@dimen/_34sdp"
+                    android:layout_width="@dimen/_32sdp"
+                    android:layout_height="@dimen/_32sdp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:src="@drawable/play_arrow_24px"
-                    android:padding="@dimen/_3sdp"
-                    android:focusable="true"
                     android:clickable="true"
-                    app:tint="@android:color/white"
-                    android:contentDescription="Play/Pause" />
+                    android:contentDescription="Play/Pause"
+                    android:focusable="true"
+                    android:padding="@dimen/_4sdp"
+                    android:src="@drawable/play_arrow_24px"
+                    app:tint="@color/glass_icon_primary" />
 
                 <ImageView
                     android:id="@+id/play_bar_next_icon"
@@ -140,14 +145,14 @@
                     android:layout_height="@dimen/_30sdp"
                     android:layout_marginStart="@dimen/_2sdp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:focusable="true"
                     android:clickable="true"
-                    android:src="@drawable/skip_next_24px"
+                    android:contentDescription="Next"
+                    android:focusable="true"
                     android:padding="@dimen/_4sdp"
-                    app:tint="@android:color/white"
-                    android:contentDescription="Next" />
+                    android:src="@drawable/skip_next_24px"
+                    app:tint="@color/glass_icon_primary" />
 
-                <!-- Retain hidden or accessible prev/queue icons for compatibility -->
+                <!-- Retain hidden prev/queue icons for compatibility -->
                 <ImageView
                     android:id="@+id/play_bar_prev_icon"
                     android:layout_width="0dp"
@@ -164,20 +169,20 @@
 
         </LinearLayout>
 
-        <!-- Thin progress bar pinned to the bottom curve of the card -->
+        <!-- Hairline progress bar pinned cleanly inside bottom curve -->
         <ProgressBar
             android:id="@+id/play_bar_progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="2.5dp"
+            android:layout_height="2dp"
             android:layout_gravity="bottom"
-            android:layout_marginHorizontal="@dimen/_24sdp"
+            android:layout_marginHorizontal="@dimen/_26sdp"
             android:layout_marginBottom="2dp"
+            android:indeterminate="false"
             android:max="1000"
             android:progress="0"
-            android:progressBackgroundTint="#26FFFFFF"
-            android:progressTint="@color/spotify_green"
-            android:indeterminate="false" />
+            android:progressBackgroundTint="@color/home_card_stroke"
+            android:progressTint="@color/spotify_green" />
 
     </FrameLayout>
 

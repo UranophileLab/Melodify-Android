@@ -1,16 +1,16 @@
 ﻿package dev.melodify.uranophilelab.adapters
 
 import android.content.Intent
-import android.net.Uri
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.net.toUri
 import androidx.recyclerview.widget.RecyclerView
+import com.bumptech.glide.Glide
 import com.facebook.shimmer.ShimmerFrameLayout
 import com.google.gson.Gson
-import com.bumptech.glide.Glide
 import dev.melodify.uranophilelab.R
 import dev.melodify.uranophilelab.activities.ListActivity
 import dev.melodify.uranophilelab.adapters.ActivityMainPlaylistAdapter.PlaylistAdapterViewHolder
@@ -35,13 +35,23 @@ class ActivityMainPlaylistAdapter(private val data: MutableList<AlbumItem?>) :
             return
         }
 
-        val item = data[position] ?: return
+        val item = data.getOrNull(position) ?: return
 
         holder.itemView.findViewById<TextView?>(R.id.title)?.text = item.albumTitle()
         val imageView = holder.itemView.findViewById<ImageView?>(R.id.imageView)
         val coverUrl: String? = item.albumCover
-        if (coverUrl != null && coverUrl.isNotEmpty() && coverUrl != "<shimmer>" && imageView != null) {
-            Glide.with(imageView.context).load(Uri.parse(coverUrl)).into(imageView)
+        if (imageView != null) {
+            if (!coverUrl.isNullOrEmpty() && coverUrl != "<shimmer>") {
+                Glide.with(imageView.context)
+                    .load(coverUrl.toUri())
+                    .placeholder(R.color.home_shimmer_surface)
+                    .error(R.drawable.baseline_album_24)
+                    .centerCrop()
+                    .into(imageView)
+            } else {
+                Glide.with(imageView.context).clear(imageView)
+                imageView.setImageResource(R.drawable.baseline_album_24)
+            }
         }
 
         holder.itemView.findViewById<View?>(R.id.more)?.setOnClickListener { v ->
@@ -66,7 +76,7 @@ class ActivityMainPlaylistAdapter(private val data: MutableList<AlbumItem?>) :
     }
 
     override fun getItemViewType(position: Int): Int {
-        val item = data[position] ?: return 0
+        val item = data.getOrNull(position) ?: return 0
         return if (item.id == "<shimmer>") 1 else 0
     }
 

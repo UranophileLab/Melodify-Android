@@ -9,11 +9,11 @@
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
     android:stateListAnimator="@null"
-    app:cardBackgroundColor="@color/spotify_dark_green"
-    app:cardCornerRadius="@dimen/_8sdp"
-    app:cardElevation="@dimen/_2sdp"
-    app:strokeWidth="1dp"
-    app:strokeColor="#1AFFFFFF"
+    app:cardBackgroundColor="@color/home_surface_card"
+    app:cardCornerRadius="@dimen/_10sdp"
+    app:cardElevation="0dp"
+    app:strokeWidth="0.75dp"
+    app:strokeColor="@color/home_card_stroke"
     app:cardPreventCornerOverlap="false">
 
     <LinearLayout

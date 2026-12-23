@@ -16,11 +16,14 @@ import androidx.core.net.toUri
 import dev.melodify.uranophilelab.utils.MusicPlayerManager
 import android.widget.Toast
 
-class SavedLibrariesAdapter(private val data: MutableList<Library?>) :
-    RecyclerView.Adapter<SavedLibrariesAdapter.ViewHolder>() {
+class SavedLibrariesAdapter(
+    private val data: MutableList<Library?>,
+    private val isHorizontalCard: Boolean = false
+) : RecyclerView.Adapter<SavedLibrariesAdapter.ViewHolder>() {
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+        val layoutRes = if (isHorizontalCard) R.layout.activity_main_saved_item else R.layout.activity_list_song_item
         val v = android.view.LayoutInflater.from(parent.context)
-            .inflate(R.layout.activity_list_song_item, parent, false)
+            .inflate(layoutRes, parent, false)
         return ViewHolder(v)
     }
 

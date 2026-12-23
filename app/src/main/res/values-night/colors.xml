@@ -48,16 +48,33 @@
 
     <color name="widget_transparent_75">#BF0A0A0A</color>
 
-    <!-- True Auris-spec Liquid Glass colors (Dark theme) -->
-    <color name="glass_nav_background">#D9121417</color>
-    <color name="glass_nav_stroke">#22FFFFFF</color>
-    <color name="glass_card_background">#CC181C20</color>
-    <color name="glass_card_stroke">#22FFFFFF</color>
-    <color name="glass_sheet_background">#E614171A</color>
-    <!-- Auris translucent specular pill (approx 45% tint + specular hairline) -->
-    <color name="glass_pill_background">#7312151B</color>
+    <!-- True Liquid Glass colors (Dark theme — Apple Music iOS 26 style) -->
+    <color name="glass_nav_background">#D4181A1F</color>
+    <color name="glass_nav_stroke">#29FFFFFF</color>
+    <color name="glass_card_background">#CC1A1C21</color>
+    <color name="glass_card_stroke">#1FFFFFFF</color>
+    <color name="glass_sheet_background">#E614161A</color>
+    <!-- Translucent specular smoked glass pill -->
+    <color name="glass_pill_background">#C41C1E24</color>
+    <color name="glass_pill_background_bottom">#B514161B</color>
     <color name="glass_pill_stroke">#2EFFFFFF</color>
-    <color name="glass_pill_rim_highlight">#38FFFFFF</color>
+    <color name="glass_pill_rim_highlight">#40FFFFFF</color>
+    <color name="glass_active_tab_fill">#2BFFFFFF</color>
+    <color name="glass_active_tab_stroke">#26FFFFFF</color>
+    <color name="glass_text_primary">#FFFFFF</color>
+    <color name="glass_text_secondary">#B8BBC2</color>
+    <color name="glass_icon_primary">#FFFFFF</color>
+    <color name="glass_icon_inactive">#D5D8DE</color>
+
+    <!-- Editorial Home surface tokens (Dark theme) -->
+    <color name="home_surface_card">#17181C</color>
+    <color name="home_card_stroke">#1FFFFFFF</color>
+    <color name="home_header_icon_bg">#1F2127</color>
+    <color name="home_header_icon_stroke">#22FFFFFF</color>
+    <color name="home_chevron_tint">#8E8E93</color>
+    <color name="home_shimmer_surface">#1B1D22</color>
+    <color name="home_shimmer_block">#2B2E36</color>
+    <color name="home_hero_default_footer">#5A2E22</color>
 
     <!-- Seekbar track colors -->
     <color name="seekbar_track_background">#33FFFFFF</color>

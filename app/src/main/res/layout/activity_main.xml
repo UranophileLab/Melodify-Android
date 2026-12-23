@@ -5,18 +5,19 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@drawable/bg_player_gradient"
     android:clipChildren="false"
     android:clipToPadding="false"
-    android:background="@drawable/bg_player_gradient"
     tools:context=".activities.MainActivity">
 
+    <!-- Scrollable content extends full-height UNDER the floating Liquid Glass MiniPlayer & Nav Bar -->
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/refreshLayout"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:clipChildren="false"
         android:clipToPadding="false"
-        app:layout_constraintBottom_toTopOf="@+id/mini_player"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
@@ -25,57 +26,32 @@
             android:id="@+id/nestedScrollView"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:fillViewport="true"
             android:clipChildren="false"
             android:clipToPadding="false"
+            android:fillViewport="true"
             android:overScrollMode="never"
             android:scrollbars="none">
 
             <LinearLayout
+                android:id="@+id/home_content_container"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
                 android:clipChildren="false"
                 android:clipToPadding="false"
-                android:paddingHorizontal="@dimen/_12sdp"
-                android:paddingTop="@dimen/_8sdp"
-                android:paddingBottom="@dimen/_130sdp">
+                android:orientation="vertical"
+                android:paddingTop="@dimen/_6sdp"
+                android:paddingBottom="@dimen/_148sdp">
 
-                <!-- Header Toolbar -->
+                <!-- Large Editorial Header (Apple Music style) -->
                 <LinearLayout
                     android:id="@+id/toolbar"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingTop="@dimen/_4sdp"
-                    android:paddingBottom="@dimen/_10sdp">
-
-                    <!-- Left Action Icon: Profile Icon Button -->
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/profile_button"
-                        android:layout_width="@dimen/_28sdp"
-                        android:layout_height="@dimen/_28sdp"
-                        android:layout_marginEnd="@dimen/_10sdp"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#22FFFFFF"
-                        app:cardCornerRadius="999dp"
-                        app:cardElevation="0dp"
-                        app:strokeColor="#33FFFFFF"
-                        app:strokeWidth="1dp">
-
-                        <ImageView
-                            android:id="@+id/profile_icon"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:padding="@dimen/_5sdp"
-                            android:src="@drawable/baseline_person_24"
-                            app:tint="@color/text_light"
-                            android:contentDescription="Profile" />
-
-                    </com.google.android.material.card.MaterialCardView>
+                    android:paddingHorizontal="@dimen/_16sdp"
+                    android:paddingTop="@dimen/_10sdp"
+                    android:paddingBottom="@dimen/_12sdp">
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -89,9 +65,10 @@
                             android:layout_height="wrap_content"
                             android:fontFamily="@font/avenir_next_bold"
                             android:includeFontPadding="false"
-                            android:text="Good afternoon"
+                            android:letterSpacing="-0.025"
+                            android:text="Home"
                             android:textColor="@color/text_light"
-                            android:textSize="@dimen/_18ssp" />
+                            android:textSize="@dimen/_26ssp" />
 
                         <TextView
                             android:id="@+id/sub_greeting_text"
@@ -100,48 +77,190 @@
                             android:layout_marginTop="@dimen/_2sdp"
                             android:fontFamily="@font/avenir_next_regular"
                             android:includeFontPadding="false"
-                            android:text="Music for you"
+                            android:text="Good afternoon"
                             android:textColor="@color/textSec"
                             android:textSize="@dimen/_10ssp" />
+
                     </LinearLayout>
 
-                    <!-- Right Action Icons: History, Settings -->
+                    <!-- Subtle circular action icons -->
                     <ImageView
                         android:id="@+id/history_button"
-                        android:layout_width="@dimen/_28sdp"
-                        android:layout_height="@dimen/_28sdp"
+                        android:layout_width="@dimen/_29sdp"
+                        android:layout_height="@dimen/_29sdp"
+                        android:background="@drawable/bg_home_header_circle"
                         android:clickable="true"
+                        android:contentDescription="History"
                         android:focusable="true"
                         android:foreground="?attr/selectableItemBackgroundBorderless"
-                        android:padding="@dimen/_4sdp"
+                        android:padding="@dimen/_6sdp"
                         android:src="@drawable/round_history_24"
-                        app:tint="@color/text_light"
-                        android:contentDescription="History" />
+                        app:tint="@color/text_light" />
 
                     <ImageView
                         android:id="@+id/settings_button"
-                        android:layout_width="@dimen/_28sdp"
-                        android:layout_height="@dimen/_28sdp"
+                        android:layout_width="@dimen/_29sdp"
+                        android:layout_height="@dimen/_29sdp"
+                        android:layout_marginStart="@dimen/_8sdp"
+                        android:background="@drawable/bg_home_header_circle"
+                        android:clickable="true"
+                        android:contentDescription="Settings"
+                        android:focusable="true"
+                        android:foreground="?attr/selectableItemBackgroundBorderless"
+                        android:padding="@dimen/_6sdp"
+                        android:src="@drawable/settings_24px"
+                        app:tint="@color/text_light" />
+
+                    <!-- Prominent circular user avatar button (far right like reference) -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/profile_button"
+                        android:layout_width="@dimen/_32sdp"
+                        android:layout_height="@dimen/_32sdp"
                         android:layout_marginStart="@dimen/_8sdp"
                         android:clickable="true"
                         android:focusable="true"
-                        android:foreground="?attr/selectableItemBackgroundBorderless"
-                        android:padding="@dimen/_4sdp"
-                        android:src="@drawable/settings_24px"
-                        app:tint="@color/text_light"
-                        android:contentDescription="Settings" />
+                        android:foreground="?attr/selectableItemBackground"
+                        app:cardBackgroundColor="@color/home_header_icon_bg"
+                        app:cardCornerRadius="999dp"
+                        app:cardElevation="0dp"
+                        app:strokeColor="@color/home_header_icon_stroke"
+                        app:strokeWidth="1dp">
+
+                        <ImageView
+                            android:id="@+id/profile_icon"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="Profile"
+                            android:padding="@dimen/_6sdp"
+                            android:src="@drawable/baseline_person_24"
+                            app:tint="@color/text_light" />
+
+                    </com.google.android.material.card.MaterialCardView>
 
                 </LinearLayout>
 
-                <!-- Trending / Quick Access 6-Card Grid (varanasi-stable Trending) -->
+                <!-- Hero Featured Carousel ("For You" — tall Palette-tinted editorial poster cards) -->
+                <LinearLayout
+                    android:id="@+id/recommendations_section"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/_20sdp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="@dimen/_16sdp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/recommendations_title"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/avenir_next_bold"
+                                android:includeFontPadding="false"
+                                android:letterSpacing="-0.015"
+                                android:text="For You"
+                                android:textColor="@color/text_light"
+                                android:textSize="@dimen/_17ssp" />
+
+                            <TextView
+                                android:id="@+id/recommendations_subtitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/_2sdp"
+                                android:fontFamily="@font/avenir_next_regular"
+                                android:includeFontPadding="false"
+                                android:text="Your personalized mixes"
+                                android:textColor="@color/textSec"
+                                android:textSize="@dimen/_10ssp" />
+
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/recommendations_see_all"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:clickable="true"
+                            android:drawableEnd="@drawable/ic_chevron_right_24"
+                            android:drawablePadding="@dimen/_1sdp"
+                            android:focusable="true"
+                            android:fontFamily="@font/avenir_next_bold"
+                            android:foreground="?attr/selectableItemBackgroundBorderless"
+                            android:gravity="center_vertical"
+                            android:paddingVertical="@dimen/_4sdp"
+                            android:paddingStart="@dimen/_6sdp"
+                            android:paddingEnd="0dp"
+                            android:text="See All"
+                            android:textColor="@color/spotify_green"
+                            android:textSize="@dimen/_11ssp"
+                            app:drawableTint="@color/spotify_green" />
+
+                    </LinearLayout>
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/recommendations_recycler_view"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/_10sdp"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:orientation="horizontal"
+                        android:paddingStart="@dimen/_16sdp"
+                        android:paddingEnd="@dimen/_6sdp"
+                        android:scrollbars="none"
+                        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                        tools:itemCount="6"
+                        tools:listitem="@layout/activity_main_hero_item" />
+
+                </LinearLayout>
+
+                <!-- Quick Picks / Trending 2-Column Grid -->
                 <LinearLayout
                     android:id="@+id/trending_section"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="@dimen/_10sdp"
+                    android:layout_marginBottom="@dimen/_20sdp"
                     android:clipChildren="false"
                     android:clipToPadding="false"
-                    android:orientation="vertical">
+                    android:orientation="vertical"
+                    android:paddingHorizontal="@dimen/_13sdp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="@dimen/_6sdp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="@dimen/_3sdp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/avenir_next_bold"
+                            android:includeFontPadding="false"
+                            android:letterSpacing="-0.015"
+                            android:text="Quick Picks"
+                            android:textColor="@color/text_light"
+                            android:textSize="@dimen/_16ssp" />
+
+                        <ImageView
+                            android:layout_width="@dimen/_16sdp"
+                            android:layout_height="@dimen/_16sdp"
+                            android:layout_marginStart="@dimen/_2sdp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_chevron_right_24" />
+
+                    </LinearLayout>
 
                     <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/trending_recycler_view"
@@ -158,87 +277,12 @@
 
                 </LinearLayout>
 
-                <!-- Smart Recommendations Section -->
-                <LinearLayout
-                    android:id="@+id/recommendations_section"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="@dimen/_14sdp"
-                    android:clipChildren="false"
-                    android:clipToPadding="false"
-                    android:orientation="vertical">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:id="@+id/recommendations_title"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:fontFamily="@font/avenir_next_bold"
-                                android:includeFontPadding="false"
-                                android:text="Recommended For You"
-                                android:textColor="@color/text_light"
-                                android:textSize="@dimen/_15ssp" />
-
-                            <TextView
-                                android:id="@+id/recommendations_subtitle"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="@dimen/_2sdp"
-                                android:fontFamily="@font/avenir_next_regular"
-                                android:includeFontPadding="false"
-                                android:text="Based on your listening history"
-                                android:textColor="@color/textSec"
-                                android:textSize="@dimen/_10ssp" />
-
-                        </LinearLayout>
-
-                        <TextView
-                            android:id="@+id/recommendations_see_all"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:fontFamily="@font/avenir_next_bold"
-                            android:foreground="?attr/selectableItemBackgroundBorderless"
-                            android:padding="@dimen/_4sdp"
-                            android:text="See All"
-                            android:textColor="@color/spotify_green"
-                            android:textSize="@dimen/_11ssp" />
-
-                    </LinearLayout>
-
-                    <androidx.recyclerview.widget.RecyclerView
-                        android:id="@+id/recommendations_recycler_view"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/_8sdp"
-                        android:clipChildren="false"
-                        android:clipToPadding="false"
-                        android:orientation="horizontal"
-                        android:scrollbars="none"
-                        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-                        tools:itemCount="10"
-                        tools:listitem="@layout/activity_main_songs_item" />
-
-                </LinearLayout>
-
                 <!-- New Releases Section -->
                 <LinearLayout
                     android:id="@+id/new_releases_section"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="@dimen/_14sdp"
+                    android:layout_marginBottom="@dimen/_20sdp"
                     android:clipChildren="false"
                     android:clipToPadding="false"
                     android:orientation="vertical">
@@ -247,7 +291,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="@dimen/_16sdp">
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -255,15 +300,31 @@
                             android:layout_weight="1"
                             android:orientation="vertical">
 
-                            <TextView
-                                android:id="@+id/new_releases_title"
+                            <LinearLayout
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:fontFamily="@font/avenir_next_bold"
-                                android:includeFontPadding="false"
-                                android:text="New Releases"
-                                android:textColor="@color/text_light"
-                                android:textSize="@dimen/_15ssp" />
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:id="@+id/new_releases_title"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="@font/avenir_next_bold"
+                                    android:includeFontPadding="false"
+                                    android:letterSpacing="-0.015"
+                                    android:text="New Releases"
+                                    android:textColor="@color/text_light"
+                                    android:textSize="@dimen/_16ssp" />
+
+                                <ImageView
+                                    android:layout_width="@dimen/_16sdp"
+                                    android:layout_height="@dimen/_16sdp"
+                                    android:layout_marginStart="@dimen/_2sdp"
+                                    android:importantForAccessibility="no"
+                                    android:src="@drawable/ic_chevron_right_24" />
+
+                            </LinearLayout>
 
                             <TextView
                                 android:id="@+id/new_releases_subtitle"
@@ -283,9 +344,10 @@
                     <HorizontalScrollView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/_6sdp"
+                        android:layout_marginTop="@dimen/_8sdp"
                         android:clipChildren="false"
                         android:clipToPadding="false"
+                        android:paddingHorizontal="@dimen/_16sdp"
                         android:scrollbars="none">
 
                         <com.google.android.material.chip.ChipGroup
@@ -355,6 +417,8 @@
                         android:clipChildren="false"
                         android:clipToPadding="false"
                         android:orientation="horizontal"
+                        android:paddingStart="@dimen/_16sdp"
+                        android:paddingEnd="@dimen/_6sdp"
                         android:scrollbars="none"
                         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
                         tools:itemCount="10"
@@ -367,27 +431,47 @@
                     android:id="@+id/popular_songs_section"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/_20sdp"
                     android:clipChildren="false"
                     android:clipToPadding="false"
                     android:orientation="vertical">
 
-                    <TextView
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="@font/avenir_next_bold"
-                        android:includeFontPadding="false"
-                        android:text="Popular songs"
-                        android:textColor="@color/text_light"
-                        android:textSize="@dimen/_15ssp" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="@dimen/_16sdp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/avenir_next_bold"
+                            android:includeFontPadding="false"
+                            android:letterSpacing="-0.015"
+                            android:text="Popular songs"
+                            android:textColor="@color/text_light"
+                            android:textSize="@dimen/_16ssp" />
+
+                        <ImageView
+                            android:layout_width="@dimen/_16sdp"
+                            android:layout_height="@dimen/_16sdp"
+                            android:layout_marginStart="@dimen/_2sdp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_chevron_right_24" />
+
+                    </LinearLayout>
 
                     <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/popular_songs_recycler_view"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/_8sdp"
+                        android:layout_marginTop="@dimen/_10sdp"
                         android:clipChildren="false"
                         android:clipToPadding="false"
                         android:orientation="horizontal"
+                        android:paddingStart="@dimen/_16sdp"
+                        android:paddingEnd="@dimen/_6sdp"
                         android:scrollbars="none"
                         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
                         tools:itemCount="10"
@@ -400,28 +484,47 @@
                     android:id="@+id/popular_albums_section"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/_14sdp"
+                    android:layout_marginBottom="@dimen/_20sdp"
                     android:clipChildren="false"
                     android:clipToPadding="false"
                     android:orientation="vertical">
 
-                    <TextView
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="@font/avenir_next_bold"
-                        android:includeFontPadding="false"
-                        android:text="Popular albums"
-                        android:textColor="@color/text_light"
-                        android:textSize="@dimen/_15ssp" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="@dimen/_16sdp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/avenir_next_bold"
+                            android:includeFontPadding="false"
+                            android:letterSpacing="-0.015"
+                            android:text="Popular albums"
+                            android:textColor="@color/text_light"
+                            android:textSize="@dimen/_16ssp" />
+
+                        <ImageView
+                            android:layout_width="@dimen/_16sdp"
+                            android:layout_height="@dimen/_16sdp"
+                            android:layout_marginStart="@dimen/_2sdp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_chevron_right_24" />
+
+                    </LinearLayout>
 
                     <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/popular_albums_recycler_view"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/_8sdp"
+                        android:layout_marginTop="@dimen/_10sdp"
                         android:clipChildren="false"
                         android:clipToPadding="false"
                         android:orientation="horizontal"
+                        android:paddingStart="@dimen/_16sdp"
+                        android:paddingEnd="@dimen/_6sdp"
                         android:scrollbars="none"
                         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
                         tools:itemCount="10"
@@ -434,32 +537,51 @@
                     android:id="@+id/saved_libraries_section"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/_14sdp"
+                    android:layout_marginBottom="@dimen/_20sdp"
                     android:clipChildren="false"
                     android:clipToPadding="false"
                     android:orientation="vertical">
 
-                    <TextView
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="@font/avenir_next_bold"
-                        android:includeFontPadding="false"
-                        android:text="Saved Libraries"
-                        android:textColor="@color/text_light"
-                        android:textSize="@dimen/_15ssp" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="@dimen/_16sdp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/avenir_next_bold"
+                            android:includeFontPadding="false"
+                            android:letterSpacing="-0.015"
+                            android:text="Saved Libraries"
+                            android:textColor="@color/text_light"
+                            android:textSize="@dimen/_16ssp" />
+
+                        <ImageView
+                            android:layout_width="@dimen/_16sdp"
+                            android:layout_height="@dimen/_16sdp"
+                            android:layout_marginStart="@dimen/_2sdp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_chevron_right_24" />
+
+                    </LinearLayout>
 
                     <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/saved_recycler_view"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/_8sdp"
+                        android:layout_marginTop="@dimen/_10sdp"
                         android:clipChildren="false"
                         android:clipToPadding="false"
                         android:orientation="horizontal"
+                        android:paddingStart="@dimen/_16sdp"
+                        android:paddingEnd="@dimen/_6sdp"
                         android:scrollbars="none"
                         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
                         tools:itemCount="10"
-                        tools:listitem="@layout/activity_main_songs_item" />
+                        tools:listitem="@layout/activity_main_saved_item" />
 
                 </LinearLayout>
 
@@ -468,19 +590,36 @@
                     android:id="@+id/popular_playlists_section"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/_14sdp"
                     android:clipChildren="false"
                     android:clipToPadding="false"
-                    android:orientation="vertical">
+                    android:orientation="vertical"
+                    android:paddingHorizontal="@dimen/_12sdp">
 
-                    <TextView
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="@font/avenir_next_bold"
-                        android:includeFontPadding="false"
-                        android:text="Popular playlists"
-                        android:textColor="@color/text_light"
-                        android:textSize="@dimen/_15ssp" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="@dimen/_4sdp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/avenir_next_bold"
+                            android:includeFontPadding="false"
+                            android:letterSpacing="-0.015"
+                            android:text="Popular playlists"
+                            android:textColor="@color/text_light"
+                            android:textSize="@dimen/_16ssp" />
+
+                        <ImageView
+                            android:layout_width="@dimen/_16sdp"
+                            android:layout_height="@dimen/_16sdp"
+                            android:layout_marginStart="@dimen/_2sdp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_chevron_right_24" />
+
+                    </LinearLayout>
 
                     <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/playlist_recycler_view"
@@ -489,11 +628,12 @@
                         android:layout_marginTop="@dimen/_8sdp"
                         android:clipChildren="false"
                         android:clipToPadding="false"
+                        android:nestedScrollingEnabled="false"
                         android:overScrollMode="never"
                         android:scrollbars="none"
                         app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
                         app:spanCount="2"
-                        tools:itemCount="10"
+                        tools:itemCount="6"
                         tools:listitem="@layout/activity_main_playlist_item" />
 
                 </LinearLayout>
@@ -504,17 +644,18 @@
 
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
+    <!-- Floating Liquid Glass MiniPlayer Capsule -->
     <include
         android:id="@+id/mini_player"
         layout="@layout/layout_mini_player"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/_6sdp"
+        android:layout_marginBottom="@dimen/_8sdp"
         app:layout_constraintBottom_toTopOf="@+id/bottom_nav_bar"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
-    <!-- Authentic Auris Floating Stadium Liquid Glass Navigation Bar -->
+    <!-- Floating Liquid Glass Navigation Bar + Detached Search Orb -->
     <dev.melodify.uranophilelab.utils.customview.AurisGlassNavBar
         android:id="@+id/bottom_nav_bar"
         android:layout_width="match_parent"

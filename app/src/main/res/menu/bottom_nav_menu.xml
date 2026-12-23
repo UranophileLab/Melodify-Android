@@ -7,13 +7,18 @@
         android:title="Home" />
 
     <item
-        android:id="@+id/nav_search"
-        android:icon="@drawable/search_24px"
-        android:title="Search" />
+        android:id="@+id/nav_favorites"
+        android:icon="@drawable/favorite_24px"
+        android:title="Favorites" />
 
     <item
         android:id="@+id/nav_library"
         android:icon="@drawable/baseline_library_music_24"
         android:title="Library" />
+
+    <item
+        android:id="@+id/nav_search"
+        android:icon="@drawable/search_24px"
+        android:title="Search" />
 
 </menu>

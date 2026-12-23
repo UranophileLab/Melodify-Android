@@ -2,82 +2,89 @@
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/cardView"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_margin="@dimen/_5sdp"
     android:clickable="true"
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
     android:stateListAnimator="@null"
-    android:layout_marginHorizontal="@dimen/_4sdp"
-    android:layout_marginVertical="@dimen/_4sdp"
-    app:cardCornerRadius="@dimen/_12sdp"
-    app:cardElevation="@dimen/_3sdp"
-    app:cardMaxElevation="@dimen/_5sdp"
-    app:strokeWidth="1dp"
-    app:strokeColor="#1AFFFFFF"
+    app:cardBackgroundColor="@color/home_surface_card"
+    app:cardCornerRadius="@dimen/_14sdp"
+    app:cardElevation="@dimen/_2sdp"
+    app:cardMaxElevation="@dimen/_4sdp"
     app:cardPreventCornerOverlap="false"
-    app:cardBackgroundColor="@color/spotify_dark_green">
+    app:strokeColor="@color/home_card_stroke"
+    app:strokeWidth="0.75dp">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:padding="@dimen/_6sdp">
+        android:layout_height="wrap_content">
 
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardView"
-            android:layout_width="@dimen/_46sdp"
-            android:layout_height="@dimen/_46sdp"
-            android:stateListAnimator="@null"
-            app:cardCornerRadius="@dimen/_10sdp"
-            app:cardElevation="0dp"
-            app:strokeWidth="0.5dp"
-            app:strokeColor="#20FFFFFF"
-            app:cardPreventCornerOverlap="false"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent">
-
-            <ImageView
-                android:id="@+id/imageView"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleType="centerCrop"
-                android:background="@color/textSec"
-                tools:srcCompat="@drawable/ic_launcher_foreground" />
-
-        </com.google.android.material.card.MaterialCardView>
-
-        <TextView
-            android:id="@+id/title"
+        <!-- Full-bleed big square artwork box -->
+        <ImageView
+            android:id="@+id/imageView"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/_8sdp"
-            android:layout_marginEnd="@dimen/_4sdp"
-            android:fontFamily="@font/avenir_next_bold"
-            android:textColor="@color/textMain"
-            android:textSize="@dimen/_11ssp"
-            android:maxLines="2"
-            android:ellipsize="end"
-            tools:text="Playlist Title"
+            android:layout_height="0dp"
+            android:background="@color/home_shimmer_surface"
+            android:contentDescription="Playlist cover"
+            android:scaleType="centerCrop"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@+id/more"
-            app:layout_constraintStart_toEndOf="@+id/cardView"
-            app:layout_constraintTop_toTopOf="parent" />
+            app:layout_constraintDimensionRatio="1:1"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            tools:srcCompat="@drawable/ic_launcher_foreground" />
 
+        <!-- Subtle bottom scrim for crisp readable title over artwork -->
+        <View
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:background="@drawable/bg_playlist_box_scrim"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintHeight_percent="0.52"
+            app:layout_constraintStart_toStartOf="parent" />
+
+        <!-- Floating More button -->
         <ImageView
             android:id="@+id/more"
             android:layout_width="@dimen/_24sdp"
             android:layout_height="@dimen/_24sdp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_margin="@dimen/_8sdp"
+            android:background="@drawable/bg_circular_artwork_plain"
             android:clickable="true"
-            android:focusable="true"
-            android:padding="@dimen/_4sdp"
-            android:src="@drawable/more_vert_24px"
-            app:tint="@color/textSec"
             android:contentDescription="More options"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackgroundBorderless"
+            android:padding="@dimen/_4sdp"
+            android:src="@drawable/more_horiz_24px"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:tint="@android:color/white" />
+
+        <!-- Bold playlist title pinned inside bottom of the big box -->
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/_10sdp"
+            android:layout_marginBottom="@dimen/_10sdp"
+            android:ellipsize="end"
+            android:fontFamily="@font/avenir_next_bold"
+            android:includeFontPadding="false"
+            android:maxLines="2"
+            android:shadowColor="#80000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="4"
+            android:textColor="@android:color/white"
+            android:textSize="@dimen/_12ssp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            app:layout_constraintStart_toStartOf="parent"
+            tools:text="Top Hits Playlist" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 

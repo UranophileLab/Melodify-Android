@@ -2,16 +2,12 @@ package dev.melodify.uranophilelab.utils.customview
 
 import android.animation.ValueAnimator
 import android.content.Context
-import android.graphics.Color
 import android.util.AttributeSet
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import dev.melodify.uranophilelab.R
@@ -19,12 +15,11 @@ import dev.melodify.uranophilelab.databinding.ViewAurisGlassNavBarBinding
 import dev.melodify.uranophilelab.utils.HapticUtil
 
 /**
- * Authentic Auris-spec Liquid Glass Floating Navigation Bar
- * Features:
- * - Full-width floating stadium glass capsule
- * - Dynamic traveling active tab pill indicator with coral-red gradient
- * - Smooth spring physics interpolation on tab switch
- * - Specular hairline highlight borders
+ * Apple Music iOS 26-inspired Liquid Glass Floating Navigation Bar:
+ * - Frosted stadium glass capsule containing Home, Favorites, and Library
+ * - Detached floating circular frosted Search orb on the right
+ * - Traveling frosted oval lens indicator with spring interpolation
+ * - Vibrant brand coral-red active tab icon/label matching Light & Dark themes
  */
 class AurisGlassNavBar @JvmOverloads constructor(
     context: Context,
@@ -37,7 +32,7 @@ class AurisGlassNavBar @JvmOverloads constructor(
     var onTabSelectedListener: ((tabId: Int) -> Unit)? = null
     private var currentSelectedTabId: Int = R.id.nav_home
 
-    private val tabViews = mutableMapOf<Int, View>()
+    private val capsuleTabViews = mutableMapOf<Int, View>()
     private val tabIcons = mutableMapOf<Int, ImageView>()
     private val tabLabels = mutableMapOf<Int, TextView>()
 
@@ -45,17 +40,19 @@ class AurisGlassNavBar @JvmOverloads constructor(
 
     init {
         binding = ViewAurisGlassNavBarBinding.inflate(LayoutInflater.from(context), this)
+        clipChildren = false
+        clipToPadding = false
 
-        tabViews[R.id.nav_home] = binding.tabHome
-        tabViews[R.id.nav_search] = binding.tabSearch
-        tabViews[R.id.nav_library] = binding.tabLibrary
+        capsuleTabViews[R.id.nav_home] = binding.tabHome
+        capsuleTabViews[R.id.nav_favorites] = binding.tabFavorites
+        capsuleTabViews[R.id.nav_library] = binding.tabLibrary
 
         tabIcons[R.id.nav_home] = binding.tabHomeIcon
-        tabIcons[R.id.nav_search] = binding.tabSearchIcon
+        tabIcons[R.id.nav_favorites] = binding.tabFavoritesIcon
         tabIcons[R.id.nav_library] = binding.tabLibraryIcon
 
         tabLabels[R.id.nav_home] = binding.tabHomeLabel
-        tabLabels[R.id.nav_search] = binding.tabSearchLabel
+        tabLabels[R.id.nav_favorites] = binding.tabFavoritesLabel
         tabLabels[R.id.nav_library] = binding.tabLibraryLabel
 
         setupClickListeners()
@@ -66,47 +63,54 @@ class AurisGlassNavBar @JvmOverloads constructor(
     }
 
     private fun setupClickListeners() {
-        tabViews.forEach { (tabId, view) ->
+        capsuleTabViews.forEach { (tabId, view) ->
             view.setOnClickListener {
+                HapticUtil.tap(this)
                 if (currentSelectedTabId != tabId) {
-                    HapticUtil.tap(this)
                     selectTab(tabId)
-                    onTabSelectedListener?.invoke(tabId)
                 }
+                onTabSelectedListener?.invoke(tabId)
             }
+        }
+
+        binding.tabSearch.setOnClickListener {
+            HapticUtil.tap(this)
+            onTabSelectedListener?.invoke(R.id.nav_search)
         }
     }
 
     fun selectTab(tabId: Int, animate: Boolean = true) {
-        if (!tabViews.containsKey(tabId)) return
+        if (!capsuleTabViews.containsKey(tabId)) return
         currentSelectedTabId = tabId
         updateTabStyles()
         movePillToTab(tabId, animate)
     }
 
     private fun updateTabStyles() {
-        tabViews.keys.forEach { tabId ->
+        val activeColor = ContextCompat.getColor(context, R.color.spotify_green)
+        val inactiveColor = ContextCompat.getColor(context, R.color.glass_icon_inactive)
+
+        capsuleTabViews.keys.forEach { tabId ->
             val isSelected = tabId == currentSelectedTabId
             val icon = tabIcons[tabId]
             val label = tabLabels[tabId]
 
             if (isSelected) {
-                icon?.setColorFilter(Color.WHITE)
-                label?.setTextColor(Color.WHITE)
+                icon?.setColorFilter(activeColor)
+                label?.setTextColor(activeColor)
                 label?.alpha = 1.0f
                 icon?.alpha = 1.0f
             } else {
-                val unselectedColor = ContextCompat.getColor(context, R.color.textSec)
-                icon?.setColorFilter(unselectedColor)
-                label?.setTextColor(unselectedColor)
-                label?.alpha = 0.7f
-                icon?.alpha = 0.7f
+                icon?.setColorFilter(inactiveColor)
+                label?.setTextColor(inactiveColor)
+                label?.alpha = 0.85f
+                icon?.alpha = 0.85f
             }
         }
     }
 
     private fun movePillToTab(tabId: Int, animate: Boolean) {
-        val targetTab = tabViews[tabId] ?: return
+        val targetTab = capsuleTabViews[tabId] ?: return
         if (targetTab.width == 0) {
             targetTab.post { movePillToTab(tabId, animate) }
             return
@@ -132,7 +136,7 @@ class AurisGlassNavBar @JvmOverloads constructor(
 
         pillAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 320
-            interpolator = OvershootInterpolator(1.1f)
+            interpolator = OvershootInterpolator(1.08f)
             addUpdateListener { animator ->
                 val fraction = animator.animatedValue as Float
                 val currentLeft = (initialLeft + (targetLeft - initialLeft) * fraction).toInt()
@@ -147,4 +151,3 @@ class AurisGlassNavBar @JvmOverloads constructor(
         }
     }
 }
-

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Specular rim highlight border -->
+    <!-- Outer specular hairline rim -->
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="999dp" />
@@ -10,16 +10,33 @@
             <solid android:color="@android:color/transparent" />
         </shape>
     </item>
-    <!-- Liquid translucent glass background fill -->
+    <!-- Frosted translucent glass body with subtle vertical sheen -->
     <item
-        android:bottom="0.5dp"
-        android:left="0.5dp"
-        android:right="0.5dp"
-        android:top="0.5dp">
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
         <shape android:shape="rectangle">
             <corners android:radius="999dp" />
-            <solid android:color="@color/glass_pill_background" />
+            <gradient
+                android:angle="270"
+                android:startColor="@color/glass_pill_background"
+                android:endColor="@color/glass_pill_background_bottom"
+                android:type="linear" />
+        </shape>
+    </item>
+    <!-- Crisp inner top rim highlight for Liquid Glass refraction look -->
+    <item
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="999dp" />
+            <stroke
+                android:width="0.75dp"
+                android:color="@color/glass_pill_rim_highlight" />
+            <solid android:color="@android:color/transparent" />
         </shape>
     </item>
 </layer-list>
-

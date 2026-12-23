@@ -1,89 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.facebook.shimmer.ShimmerFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="wrap_content"
+    android:id="@+id/shimmer"
+    android:layout_width="@dimen/_120sdp"
     android:layout_height="wrap_content"
-    android:id="@+id/shimmer">
+    android:layout_marginEnd="@dimen/_10sdp">
 
-    <com.google.android.material.card.MaterialCardView
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/background"
-        app:cardCornerRadius="@dimen/_8sdp"
-        android:layout_marginHorizontal="@dimen/_5sdp"
-        android:layout_marginVertical="@dimen/_2sdp"
-        app:strokeWidth="0dp"
-        app:cardBackgroundColor="@color/background">
+        android:orientation="vertical">
 
-        <androidx.constraintlayout.widget.ConstraintLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:padding="@dimen/_11sdp">
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="@dimen/_120sdp"
+            android:layout_height="@dimen/_120sdp"
+            app:cardBackgroundColor="@color/home_shimmer_surface"
+            app:cardCornerRadius="@dimen/_12sdp"
+            app:cardElevation="0dp"
+            app:strokeWidth="0dp" />
 
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardView"
-                android:layout_width="@dimen/_90sdp"
-                android:layout_height="@dimen/_90sdp"
-                android:layout_marginBottom="8dp"
-                app:cardBackgroundColor="@color/background"
-                app:cardCornerRadius="@dimen/_8sdp"
-                app:layout_constraintBottom_toTopOf="@+id/albumTitle"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent"
-                app:strokeWidth="0dp">
+        <View
+            android:layout_width="@dimen/_92sdp"
+            android:layout_height="@dimen/_10sdp"
+            android:layout_marginTop="@dimen/_7sdp"
+            android:background="@drawable/bg_switch_chip"
+            android:backgroundTint="@color/home_shimmer_block" />
 
-                <ImageView
-                    android:id="@+id/coverImage"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:background="@color/textSec"
-                    tools:srcCompat="@drawable/ic_launcher_foreground" />
+        <View
+            android:layout_width="@dimen/_64sdp"
+            android:layout_height="@dimen/_8sdp"
+            android:layout_marginTop="@dimen/_4sdp"
+            android:background="@drawable/bg_switch_chip"
+            android:backgroundTint="@color/home_shimmer_surface" />
 
-            </com.google.android.material.card.MaterialCardView>
-
-            <TextView
-                android:id="@+id/albumTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:maxWidth="@dimen/_80sdp"
-                android:layout_marginBottom="1dp"
-                android:fontFamily="@font/avenir_next_regular"
-                android:gravity="center"
-                android:text="Album Name"
-                android:textColor="@color/textSec"
-                android:background="@color/textSec"
-                android:textSize="@dimen/_13ssp"
-                app:layout_constraintBottom_toTopOf="@+id/albumSubTitle"
-                app:layout_constraintEnd_toEndOf="@+id/cardView"
-                app:layout_constraintStart_toStartOf="@+id/cardView"
-                app:layout_constraintTop_toBottomOf="@+id/cardView"
-                android:scrollHorizontally="true"
-                android:ellipsize="marquee"
-                android:singleLine="true" />
-
-            <TextView
-                android:id="@+id/albumSubTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:maxWidth="@dimen/_90sdp"
-                android:gravity="center"
-                android:text="Album Description"
-                android:fontFamily="@font/avenir_next_light"
-                android:textColor="@color/textSec"
-                android:background="@color/textSec"
-                android:textSize="@dimen/_11ssp"
-                android:scrollHorizontally="true"
-                android:ellipsize="marquee"
-                android:singleLine="true"
-                android:layout_marginTop="4dp"
-                app:layout_constraintEnd_toEndOf="@+id/albumTitle"
-                app:layout_constraintStart_toStartOf="@+id/albumTitle"
-                app:layout_constraintTop_toBottomOf="@+id/albumTitle" />
-
-        </androidx.constraintlayout.widget.ConstraintLayout>
-
-    </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
 
 </com.facebook.shimmer.ShimmerFrameLayout>
