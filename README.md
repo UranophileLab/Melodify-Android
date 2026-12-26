@@ -14,6 +14,24 @@ Enjoy high-fidelity, ad-free music with an authentic liquid glass interface, cus
 
 ---
 
+## Download
+
+<p align="center">
+  <a href="https://f-droid.org/packages/dev.melodify.uranophilelab/">
+    <img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="80">
+  </a>
+  <a href="https://rookieenough.github.io/Orion-Data/app/?id=melodify-android">
+    <img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" alt="Get it on Orion Store" height="54">
+  </a>
+  <a href="https://www.openapk.net/melodify/dev.melodify.uranophilelab/">
+    <img src="https://www.openapk.net/images/openapk-badge.png" alt="Get it on OpenAPK" height="80">
+  </a>
+</p>
+
+You can also download the latest APK directly from [GitHub Releases](https://github.com/UranophileLab/Melodify-Android/releases).
+
+---
+
 ## Highlights
 
 - **100% Ad-Free & Privacy-First**: Zero ads, no account registration required, no telemetry, and zero user data tracking.

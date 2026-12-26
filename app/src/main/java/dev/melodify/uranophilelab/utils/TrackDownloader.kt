@@ -12,8 +12,6 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.util.Log
-import com.arthenica.ffmpegkit.FFmpegKit
-import com.arthenica.ffmpegkit.ReturnCode
 import com.samyak.lrclib.LrcLib
 import kotlinx.coroutines.runBlocking
 import dev.melodify.uranophilelab.records.SongResponse.Song
@@ -39,23 +37,10 @@ object TrackDownloader {
             extension = "m4a",
             mimeType = "audio/mp4",
             description = "Native format — best quality, no conversion needed"
-        ),
-        MP3(
-            label = "MP3",
-            extension = "mp3",
-            mimeType = "audio/mpeg",
-            description = "Most compatible — works on all car players & old devices"
-        ),
-        OGG(
-            label = "OGG (Vorbis)",
-            extension = "ogg",
-            mimeType = "audio/ogg",
-            description = "Open format — good quality & smaller file size"
         );
 
         companion object {
-            fun fromExtension(ext: String?): DownloadFormat =
-                values().firstOrNull { it.extension.equals(ext, ignoreCase = true) } ?: M4A
+            fun fromExtension(ext: String?): DownloadFormat = M4A
         }
     }
 
@@ -294,7 +279,6 @@ object TrackDownloader {
             val uniqueSuffix = System.nanoTime()
             var tempM4aFile: File? = null
             var artworkFile: File? = null
-            var transcodedFile: File? = null
 
             try {
                 tempM4aFile = File(context.cacheDir, "${safeTitle}_${uniqueSuffix}_raw.mp4")
@@ -316,81 +300,21 @@ object TrackDownloader {
                     }
                 }
 
-                val taggedFile: File = when (format) {
-                    DownloadFormat.M4A -> {
-                        embedTagsIntoM4a(
-                            context = context,
-                            file = tempM4aFile,
-                            title = title,
-                            artist = artist,
-                            albumArtist = albumArtist,
-                            album = album,
-                            song = song,
-                            artworkFile = artworkFile,
-                            lyrics = lyricsToEmbed
-                        )
-                        tempM4aFile
-                    }
-                    DownloadFormat.MP3 -> {
-                        val mp3File = File(context.cacheDir, "${safeTitle}_${uniqueSuffix}.mp3")
-                        transcodedFile = mp3File
-                        val session = FFmpegKit.executeWithArguments(
-                            arrayOf(
-                                "-i", tempM4aFile.absolutePath,
-                                "-codec:a", "libmp3lame",
-                                "-qscale:a", "0",
-                                "-id3v2_version", "3",
-                                "-y", mp3File.absolutePath
-                            )
-                        )
-                        if (!ReturnCode.isSuccess(session.returnCode)) {
-                            throw RuntimeException("FFmpeg MP3 transcoding failed: ${session.failStackTrace ?: session.logsAsString}")
-                        }
-                        tempM4aFile.delete()
-                        embedTagsIntoMp3OrOgg(
-                            file = mp3File,
-                            title = title,
-                            artist = artist,
-                            albumArtist = albumArtist,
-                            album = album,
-                            song = song,
-                            artworkFile = artworkFile,
-                            lyrics = lyricsToEmbed
-                        )
-                        mp3File
-                    }
-                    DownloadFormat.OGG -> {
-                        val oggFile = File(context.cacheDir, "${safeTitle}_${uniqueSuffix}.ogg")
-                        transcodedFile = oggFile
-                        val session = FFmpegKit.executeWithArguments(
-                            arrayOf(
-                                "-i", tempM4aFile.absolutePath,
-                                "-codec:a", "vorbis",
-                                "-strict", "-2",
-                                "-qscale:a", "6",
-                                "-y", oggFile.absolutePath
-                            )
-                        )
-                        if (!ReturnCode.isSuccess(session.returnCode)) {
-                            throw RuntimeException("FFmpeg OGG transcoding failed: ${session.failStackTrace ?: session.logsAsString}")
-                        }
-                        tempM4aFile.delete()
-                        embedTagsIntoMp3OrOgg(
-                            file = oggFile,
-                            title = title,
-                            artist = artist,
-                            albumArtist = albumArtist,
-                            album = album,
-                            song = song,
-                            artworkFile = artworkFile,
-                            lyrics = lyricsToEmbed
-                        )
-                        oggFile
-                    }
-                }
+                embedTagsIntoM4a(
+                    context = context,
+                    file = tempM4aFile,
+                    title = title,
+                    artist = artist,
+                    albumArtist = albumArtist,
+                    album = album,
+                    song = song,
+                    artworkFile = artworkFile,
+                    lyrics = lyricsToEmbed
+                )
+                val taggedFile: File = tempM4aFile
 
                 val resolver = context.contentResolver
-                val values = getContentValues(safeTitle, title, artist, album, song.id, format)
+                val values = getContentValues(safeTitle, title, artist, album, song.id, DownloadFormat.M4A)
                 val audioCollection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
                     MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                 else MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
@@ -411,7 +335,7 @@ object TrackDownloader {
                     context.sendBroadcast(Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, newUri))
                 }
 
-                Log.d(TAG, "✅ Downloaded and tagged [${format.label}]: $title")
+                Log.d(TAG, "✅ Downloaded and tagged [M4A]: $title")
                 Handler(Looper.getMainLooper()).post { listener.onFinished() }
             } catch (e: Exception) {
                 Log.e(TAG, "Error downloading track: ${e.message}", e)
@@ -419,7 +343,6 @@ object TrackDownloader {
             } finally {
                 tempM4aFile?.let { if (it.exists()) it.delete() }
                 artworkFile?.let { if (it.exists()) it.delete() }
-                transcodedFile?.let { if (it.exists()) it.delete() }
             }
         }.start()
     }
@@ -480,46 +403,6 @@ object TrackDownloader {
                 tag.setField(artwork)
             }.onFailure { e ->
                 Log.e(TAG, "Failed to embed artwork into M4A: ${e.message}")
-            }
-        }
-        audioFile.setTag(tag)
-        audioFile.commit()
-    }
-
-    private fun embedTagsIntoMp3OrOgg(
-        file: File,
-        title: String,
-        artist: String,
-        albumArtist: String,
-        album: String,
-        song: Song,
-        artworkFile: File,
-        lyrics: String?
-    ) {
-        val audioFile = AudioFileIO.read(file)
-        val tag = audioFile.getTagOrCreateAndSetDefault()
-        tag.setField(FieldKey.TITLE, title)
-        tag.setField(FieldKey.ARTIST, artist)
-        if (albumArtist.isNotBlank()) tag.setField(FieldKey.ALBUM_ARTIST, albumArtist)
-        tag.setField(FieldKey.ALBUM, album)
-        if (!song.year.isNullOrBlank()) tag.setField(FieldKey.YEAR, song.year)
-        if (!song.language.isNullOrBlank()) tag.setField(FieldKey.LANGUAGE, song.language)
-        if (!song.label.isNullOrBlank()) tag.setField(FieldKey.RECORD_LABEL, song.label)
-        if (!song.copyright.isNullOrBlank()) tag.setField(FieldKey.COPYRIGHT, song.copyright)
-        if (!lyrics.isNullOrBlank()) tag.setField(FieldKey.LYRICS, lyrics)
-        if (!song.id.isNullOrBlank()) {
-            tag.setField(FieldKey.COMMENT, "TrackUID:${song.id}")
-        }
-        if (artworkFile.exists()) {
-            runCatching {
-                val artwork = org.jaudiotagger.tag.images.StandardArtwork().apply {
-                    binaryData = artworkFile.readBytes()
-                    mimeType = "image/jpeg"
-                }
-                tag.deleteArtworkField()
-                tag.setField(artwork)
-            }.onFailure { e ->
-                Log.e(TAG, "Failed to embed artwork into MP3/OGG: ${e.message}")
             }
         }
         audioFile.setTag(tag)

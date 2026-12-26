@@ -22,16 +22,6 @@ android {
         }
     }
 
-    packaging {
-        jniLibs {
-            // Avoid duplicate native library conflicts from ffmpeg-kit
-            pickFirsts += ['lib/armeabi-v7a/libavcodec.so',
-                           'lib/arm64-v8a/libavcodec.so',
-                           'lib/x86/libavcodec.so',
-                           'lib/x86_64/libavcodec.so']
-        }
-    }
-
     dependenciesInfo {
         // Disables dependency metadata when building APKs (for IzzyOnDroid/F-Droid)
         includeInApk = false
@@ -125,11 +115,8 @@ dependencies {
     // PAGING LIBRARY FOR RECYCLERVIEW
     implementation libs.paginate
 
-    // FOR TAGGING METADATA INTO MP3 FILES
+    // FOR TAGGING METADATA INTO M4A FILES
     implementation libs.jaudiotagger
-
-    // FFMPEG FOR AUDIO TRANSCODING (MP3/OGG conversion)
-    implementation libs.ffmpeg.kit.audio
     implementation libs.kotlinx.coroutines.android
 
     // LOCAL DATABASE FOR CACHING DATA

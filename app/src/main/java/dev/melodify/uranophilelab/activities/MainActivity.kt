@@ -46,12 +46,16 @@ import dev.melodify.uranophilelab.records.PlaylistsSearch
 import dev.melodify.uranophilelab.records.SongResponse
 import dev.melodify.uranophilelab.records.SongSearch
 import dev.melodify.uranophilelab.utils.AnimatedMenuHelper
+import dev.melodify.uranophilelab.utils.HomeFeedAlgorithm
 import dev.melodify.uranophilelab.utils.MiniPlayerHelper
+import dev.melodify.uranophilelab.utils.MoodCategoryCurator
 import dev.melodify.uranophilelab.utils.MusicPlayerManager
 import dev.melodify.uranophilelab.utils.RecommendationManager
+import dev.melodify.uranophilelab.utils.RecommendationTrack
 import dev.melodify.uranophilelab.utils.SharedPreferenceManager
+import dev.melodify.uranophilelab.utils.TrackNormalizer
+import dev.melodify.uranophilelab.utils.attachSafeHorizontalOverScroll
 import dev.melodify.uranophilelab.utils.attachSnapHelper
-import me.everything.android.ui.overscroll.OverScrollDecoratorHelper
 import org.json.JSONException
 import org.json.JSONObject
 import java.util.Calendar
@@ -70,8 +74,14 @@ class MainActivity : AppCompatActivity() {
     val albums: MutableList<AlbumItem?> = ArrayList<AlbumItem?>()
     val playlists: MutableList<AlbumItem?> = ArrayList<AlbumItem?>()
     val recommendedSongs: MutableList<AlbumItem?> = ArrayList<AlbumItem?>()
-    private var recommendationTitle: String = "Recommended For You"
+    private val listenAgainSongs: MutableList<AlbumItem> = ArrayList()
+    private val madeForYouSongs: MutableList<AlbumItem> = ArrayList()
+    private var currentDiscoveryBundle: RecommendationManager.HomeDiscoveryBundle? = null
+    private var recommendationTitle: String = "Quick Picks"
     private var recommendationSubtitle: String = "Tailored track recommendations"
+    private val homeCategories = MoodCategoryCurator.defaultCategories.take(12)
+    private val categorySongsCache: MutableMap<String, List<AlbumItem>> = HashMap()
+    private var selectedCategoryTitle: String = homeCategories.firstOrNull()?.title.orEmpty()
     private var pendingHomeRequests: Int = 0
     private var isFetchingHomeData: Boolean = false
 
@@ -164,12 +174,19 @@ class MainActivity : AppCompatActivity() {
         inflatedBinding.recommendationsSeeAll?.setOnClickListener { openRecommendationsSheet() }
         inflatedBinding.recommendationsTitle?.setOnClickListener { openRecommendationsSheet() }
 
+        val openAllCategories = { startActivity(Intent(this, SearchActivity::class.java)) }
+        inflatedBinding.categoriesSeeAll?.setOnClickListener { openAllCategories() }
+        inflatedBinding.categoriesTitle?.setOnClickListener { openAllCategories() }
+
         val span: Int = calculateNoOfColumns(this, 200f)
         inflatedBinding.playlistRecyclerView.layoutManager = GridLayoutManager(this, span)
         inflatedBinding.trendingRecyclerView?.layoutManager = GridLayoutManager(this, 2)
 
         inflatedBinding.recommendationsRecyclerView?.layoutManager =
             LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        inflatedBinding.categoriesRecyclerView?.layoutManager =
+            LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        setupCategoryChips(inflatedBinding)
         inflatedBinding.newReleasesRecyclerView?.layoutManager =
             LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         inflatedBinding.popularSongsRecyclerView.layoutManager =
@@ -186,31 +203,21 @@ class MainActivity : AppCompatActivity() {
 
         // Snap helpers — smooth magnetic scroll on all horizontal lists
         inflatedBinding.recommendationsRecyclerView?.attachSnapHelper()
+        inflatedBinding.categoriesRecyclerView?.attachSnapHelper()
         inflatedBinding.newReleasesRecyclerView?.attachSnapHelper()
         inflatedBinding.popularSongsRecyclerView.attachSnapHelper()
         inflatedBinding.popularAlbumsRecyclerView.attachSnapHelper()
         inflatedBinding.savedRecyclerView.attachSnapHelper()
 
-        inflatedBinding.recommendationsRecyclerView?.let {
-            OverScrollDecoratorHelper.setUpOverScroll(it, OverScrollDecoratorHelper.ORIENTATION_HORIZONTAL)
-        }
-        inflatedBinding.newReleasesRecyclerView?.let {
-            OverScrollDecoratorHelper.setUpOverScroll(it, OverScrollDecoratorHelper.ORIENTATION_HORIZONTAL)
-        }
-        OverScrollDecoratorHelper.setUpOverScroll(
-            inflatedBinding.popularSongsRecyclerView,
-            OverScrollDecoratorHelper.ORIENTATION_HORIZONTAL
-        )
-        OverScrollDecoratorHelper.setUpOverScroll(
-            inflatedBinding.popularAlbumsRecyclerView,
-            OverScrollDecoratorHelper.ORIENTATION_HORIZONTAL
-        )
-        OverScrollDecoratorHelper.setUpOverScroll(
-            inflatedBinding.savedRecyclerView,
-            OverScrollDecoratorHelper.ORIENTATION_HORIZONTAL
-        )
+        inflatedBinding.recommendationsRecyclerView?.attachSafeHorizontalOverScroll()
+        inflatedBinding.categoriesRecyclerView?.attachSafeHorizontalOverScroll()
+        inflatedBinding.newReleasesRecyclerView?.attachSafeHorizontalOverScroll()
+        inflatedBinding.popularSongsRecyclerView.attachSafeHorizontalOverScroll()
+        inflatedBinding.popularAlbumsRecyclerView.attachSafeHorizontalOverScroll()
+        inflatedBinding.savedRecyclerView.attachSafeHorizontalOverScroll()
 
         inflatedBinding.refreshLayout.setOnRefreshListener {
+            categorySongsCache.clear()
             showShimmerData()
             showData()
         }
@@ -268,20 +275,51 @@ class MainActivity : AppCompatActivity() {
         artists.clear()
         albums.clear()
         playlists.clear()
+        listenAgainSongs.clear()
+        madeForYouSongs.clear()
 
-        RecommendationManager.getHomePersonalizedRecommendations(this) { title, subtitle, items ->
-            val currentBinding = binding ?: return@getHomePersonalizedRecommendations
+        val currentYear = Calendar.getInstance().get(Calendar.YEAR)
+        val currentYearStr = currentYear.toString()
+        val userLocale = java.util.Locale.getDefault()
+        val countryName = userLocale.displayCountry.takeIf { it.isNotBlank() } ?: "India"
+        val languageName = userLocale.displayLanguage.takeIf { it.isNotBlank() && !it.equals("English", ignoreCase = true) }
+
+        val currentDaypart = HomeFeedAlgorithm.getDaypart()
+        val prefManager = BaseApplicationClass.sharedPreferenceManager
+        val historyForSeeds = prefManager?.songHistory.orEmpty().filter {
+            !it.id.isNullOrBlank() && !it.title.isNullOrBlank() &&
+                HomeFeedAlgorithm.isStrictMusicTrack(it.title, it.artist.orEmpty())
+        }
+        val favoritesForSeeds = prefManager?.favoriteSongs.orEmpty().filter {
+            !it.id.isNullOrBlank() && !it.title.isNullOrBlank() &&
+                HomeFeedAlgorithm.isStrictMusicTrack(it.title, it.artist.orEmpty())
+        }
+        val aggregated = HomeFeedAlgorithm.aggregateHistory(historyForSeeds, currentDaypart)
+        val (rankedSeeds, _) = HomeFeedAlgorithm.rankDaypartSeeds(aggregated, currentDaypart)
+        val (_, blendedArtists) = HomeFeedAlgorithm.buildBlendedArtists(rankedSeeds, historyForSeeds, favoritesForSeeds)
+
+        RecommendationManager.getHomeDiscoveryBundle(this) { bundle ->
+            val currentBinding = binding ?: return@getHomeDiscoveryBundle
+            if (bundle.quickPicks.isEmpty() && recommendedSongs.isNotEmpty()) {
+                return@getHomeDiscoveryBundle
+            }
+            currentDiscoveryBundle = bundle
             recommendedSongs.clear()
-            recommendedSongs.addAll(items)
-            recommendationTitle = title
-            recommendationSubtitle = subtitle
+            recommendedSongs.addAll(bundle.quickPicks)
+            listenAgainSongs.clear()
+            listenAgainSongs.addAll(bundle.listenAgain)
+            madeForYouSongs.clear()
+            madeForYouSongs.addAll(bundle.madeForYou)
+            recommendationTitle = bundle.title
+            recommendationSubtitle = bundle.subtitle
 
-            currentBinding.recommendationsTitle?.text = title
-            currentBinding.recommendationsSubtitle?.text = subtitle
+            currentBinding.recommendationsTitle?.text = bundle.title
+            currentBinding.recommendationsSubtitle?.text = bundle.subtitle
 
             val recAdapter = ActivityMainHeroAdapter(recommendedSongs)
             currentBinding.recommendationsRecyclerView?.adapter = recAdapter
             recAdapter.notifyDataSetChanged()
+            updateTrendingGrid()
         }
 
         localNewReleases.clear()
@@ -290,77 +328,89 @@ class MainActivity : AppCompatActivity() {
         allNewReleases.clear()
         newReleaseSongs.clear()
 
-        val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-        val currentYearStr = currentYear.toString()
-        val userLocale = java.util.Locale.getDefault()
-        val countryName = userLocale.displayCountry.takeIf { it.isNotBlank() } ?: "India"
-        val languageName = userLocale.displayLanguage.takeIf { it.isNotBlank() && !it.equals("English", ignoreCase = true) }
+        val localLang = (languageName ?: "hindi").lowercase(java.util.Locale.ROOT)
+        val countryLangs = "hindi,english,punjabi,tamil,telugu,bengali,marathi"
+        val globalLangs = "english"
+        val localFallbackQuery = "$currentYearStr ${languageName ?: "Hindi"} latest songs"
+        val countryFallbackQuery = "$currentYearStr $countryName hits"
+        val globalFallbackQuery = "$currentYearStr English pop hits"
 
-        val localQueries = listOf(
-            "$currentYearStr ${languageName ?: "Hindi"} latest songs",
-            "$currentYearStr regional hits",
-            "$currentYearStr local new releases",
-            "$currentYearStr Punjabi new songs"
-        )
-        val countryQueries = listOf(
-            "$currentYearStr $countryName hits",
-            "$currentYearStr Bollywood new",
-            "$currentYearStr national new releases",
-            "$currentYearStr top $countryName"
-        )
-        val globalQueries = listOf(
-            "$currentYearStr Global new releases",
-            "$currentYearStr Global top hits",
-            "$currentYearStr Billboard new",
-            "$currentYearStr International pop hits"
-        )
-
-        val songSeeds = listOf(currentYearStr, "Hits", "Latest", "Romantic", "Chill", "Lo-Fi", "Dance", "Hindi", "Sad", "Love", "Workout")
-        val artistSeeds = listOf("Arijit", "Taylor", "Drake", "BTS", "Ed Sheeran", "Shreya", "Justin", "Badshah")
-        val albumSeeds = listOf(currentYearStr, "Hits", "Latest", "New", "Sad", "Lo-Fi", "Romantic", "Rock", "Pop", "Classic", "Party")
-        val playlistSeeds = listOf(currentYearStr, "Hits", "Latest", "Trending", "Party", "Devotional", "Chill", "Love", "Sad", "Top", "Classic")
-
-        val songQuery = songSeeds.random()
-        val artistQuery = artistSeeds.random()
-        val albumQuery = albumSeeds.random()
-        val playlistQuery = playlistSeeds.random()
+        // Daypart + taste-driven queries replacing random hardcoded seeds
+        val songQuery = when {
+            blendedArtists.isNotEmpty() -> "${blendedArtists.first()} songs"
+            else -> "${currentDaypart.moodQuery} $currentYearStr"
+        }
+        val artistQuery = blendedArtists.firstOrNull() ?: "Arijit Singh"
+        val albumQuery = when {
+            blendedArtists.size >= 2 -> "${blendedArtists[1]} album"
+            blendedArtists.isNotEmpty() -> "${blendedArtists.first()} album"
+            else -> "$currentYearStr ${currentDaypart.displayAdjective} albums"
+        }
+        val playlistQuery = when {
+            blendedArtists.isNotEmpty() -> "${currentDaypart.displayAdjective} ${blendedArtists.first()} mix"
+            else -> "${currentDaypart.moodQuery} playlist"
+        }
 
         val apiManager = ApiManager(this)
         isFetchingHomeData = true
         pendingHomeRequests = 7
 
+        if (selectedCategoryTitle.isNotEmpty()) {
+            loadCategorySongs(selectedCategoryTitle)
+        }
+
         fun syncAndDisplayNewReleases() {
             val currentBinding = binding ?: return
-            val combined = ArrayList<AlbumItem>()
-            val seenIds = HashSet<String?>()
-            val maxLen = maxOf(localNewReleases.size, countryNewReleases.size, globalNewReleases.size)
-            for (i in 0 until maxLen) {
-                if (i < localNewReleases.size && seenIds.add(localNewReleases[i].id)) combined.add(localNewReleases[i])
-                if (i < countryNewReleases.size && seenIds.add(countryNewReleases[i].id)) combined.add(countryNewReleases[i])
-                if (i < globalNewReleases.size && seenIds.add(globalNewReleases[i].id)) combined.add(globalNewReleases[i])
-            }
+            // Round-robin interleave across Local, Country, and Global (Obsidian-Music algorithm)
+            val interleaved = HomeFeedAlgorithm.interleave(
+                listOf(localNewReleases.toList(), countryNewReleases.toList(), globalNewReleases.toList())
+            )
+            val deduped = HomeFeedAlgorithm.deduplicateByTrackKey(
+                items = interleaved,
+                idOf = { it.id },
+                titleOf = { it.albumTitle.orEmpty() },
+                artistOf = { it.albumSubTitle.orEmpty() }
+            )
+            val diverse = HomeFeedAlgorithm.selectDiverse(
+                candidates = deduped,
+                artistOf = { it.albumSubTitle.orEmpty() },
+                maxCount = 24,
+                maxPerArtist = 2
+            )
             allNewReleases.clear()
-            allNewReleases.addAll(combined)
+            allNewReleases.addAll(diverse)
 
             val checkedId = currentBinding.newReleasesChipGroup?.checkedChipId ?: R.id.new_releases_chip_all
             updateNewReleasesDisplay(checkedId)
         }
 
-        fun fetchCategoryReleases(query: String, targetList: MutableList<AlbumItem>) {
-            apiManager.searchSongs(query, 0, 20, object : RequestNetwork.RequestListener {
+        fun fetchCategoryReleases(languages: String, fallbackQuery: String, targetList: MutableList<AlbumItem>) {
+            apiManager.fetchNewReleases(languages, 40, fallbackQuery, object : RequestNetwork.RequestListener {
                 override fun onResponse(tag: String?, response: String?, responseHeaders: HashMap<String?, Any?>?) {
                     try {
                         val songSearch = Gson().fromJson(response, SongSearch::class.java)
                         if (songSearch?.success == true) {
-                            val resultsList = songSearch.data?.results ?: emptyList()
-                            val thisYearSongs = resultsList.filterNotNull().filter { isFromThisYear(it, currentYear) }
-                            for (results in thisYearSongs) {
+                            val resultsList = songSearch.data?.results.orEmpty()
+                                .filterNotNull()
+                                .filter { HomeFeedAlgorithm.isStrictMusicTrack(it) }
+                            val thisYearSongs = resultsList.filter { isFromThisYear(it, currentYear) }
+                            val candidates = if (thisYearSongs.isNotEmpty()) thisYearSongs else resultsList
+                            val uniqueSongs = HomeFeedAlgorithm.deduplicateByTrackKey(
+                                items = candidates,
+                                idOf = { it.id },
+                                titleOf = { it.name() },
+                                artistOf = { it.artists?.primary?.firstOrNull()?.name().orEmpty() }
+                            )
+                            targetList.clear()
+                            for (results in uniqueSongs) {
                                 val imageList = results.image
                                 val imageUrl = if (!imageList.isNullOrEmpty()) imageList[imageList.size - 1]?.url ?: "" else ""
+                                val artistName = results.artists?.primary?.firstOrNull()?.name().orEmpty()
+                                val subtitle = if (artistName.isNotBlank()) artistName else "${results.language ?: ""} ${results.year ?: currentYearStr}".trim()
                                 targetList.add(
                                     AlbumItem(
                                         results.name(),
-                                        "${results.language ?: ""} ${results.year ?: currentYearStr}".trim(),
+                                        subtitle,
                                         imageUrl,
                                         results.id,
                                         "song"
@@ -387,9 +437,9 @@ class MainActivity : AppCompatActivity() {
             })
         }
 
-        fetchCategoryReleases(localQueries.random(), localNewReleases)
-        fetchCategoryReleases(countryQueries.random(), countryNewReleases)
-        fetchCategoryReleases(globalQueries.random(), globalNewReleases)
+        fetchCategoryReleases(localLang, localFallbackQuery, localNewReleases)
+        fetchCategoryReleases(countryLangs, countryFallbackQuery, countryNewReleases)
+        fetchCategoryReleases(globalLangs, globalFallbackQuery, globalNewReleases)
 
         apiManager.searchSongs(songQuery, 0, 15, object : RequestNetwork.RequestListener {
             override fun onResponse(
@@ -406,15 +456,52 @@ class MainActivity : AppCompatActivity() {
                     val songSearch = Gson().fromJson(response, SongSearch::class.java)
                     Log.i(TAG, "onResponse: $response")
                     if (songSearch?.success == true) {
-                        val resultsList = songSearch.data?.results ?: emptyList()
-                        for (results in resultsList) {
-                            if (results == null) continue
+                        val rawSongs = songSearch.data?.results.orEmpty()
+                            .filterNotNull()
+                            .filter { HomeFeedAlgorithm.isStrictMusicTrack(it) }
+                        val dedupedSongs = HomeFeedAlgorithm.deduplicateByTrackKey(
+                            items = rawSongs,
+                            idOf = { it.id },
+                            titleOf = { it.name() },
+                            artistOf = { it.artists?.primary?.firstOrNull()?.name().orEmpty() }
+                        )
+                        val bundle = currentDiscoveryBundle
+                        val rankedSongs = if (bundle != null && dedupedSongs.isNotEmpty()) {
+                            val byId = dedupedSongs.associateBy { it.id.orEmpty() }
+                            val rankedIds = bundle.profile.rank(
+                                candidates = dedupedSongs.map { s ->
+                                    RecommendationTrack(
+                                        id = s.id.orEmpty(),
+                                        title = s.name(),
+                                        artist = s.artists?.primary?.firstOrNull()?.name().orEmpty(),
+                                        album = s.album?.name(),
+                                        language = s.language
+                                    )
+                                },
+                                limit = 15,
+                                artistCap = 2
+                            )
+                            val fromProfile = rankedIds.mapNotNull { byId[it] }
+                            if (fromProfile.size >= minOf(8, dedupedSongs.size)) fromProfile else dedupedSongs
+                        } else {
+                            dedupedSongs
+                        }
+                        val diverseSongs = HomeFeedAlgorithm.selectDiverse(
+                            candidates = rankedSongs,
+                            artistOf = { it.artists?.primary?.firstOrNull()?.name().orEmpty() },
+                            maxCount = 15,
+                            maxPerArtist = 2
+                        )
+                        songs.clear()
+                        for (results in diverseSongs) {
                             val imageList = results.image
                             val imageUrl =
                                 if (!imageList.isNullOrEmpty()) imageList[imageList.size - 1]?.url ?: "" else ""
+                            val artistName = results.artists?.primary?.firstOrNull()?.name().orEmpty()
+                            val subtitle = if (artistName.isNotBlank()) artistName else "${results.language ?: ""} ${results.year ?: ""}".trim()
                             songs.add(
                                 AlbumItem(
-                                    results.name(), results.language + " " + results.year,
+                                    results.name(), subtitle,
                                     imageUrl, results.id, "song"
                                 )
                             )
@@ -497,15 +584,29 @@ class MainActivity : AppCompatActivity() {
                     val albumsSearch = Gson().fromJson(response, AlbumsSearch::class.java)
                     Log.i(TAG, "onResponse: $response")
                     if (albumsSearch?.success == true) {
-                        val resultsList = albumsSearch.data?.results ?: emptyList()
-                        for (results in resultsList) {
-                            if (results == null) continue
+                        val rawAlbums = albumsSearch.data?.results.orEmpty().filterNotNull()
+                        val dedupedAlbums = HomeFeedAlgorithm.deduplicateByTrackKey(
+                            items = rawAlbums,
+                            idOf = { it.id },
+                            titleOf = { it.name() },
+                            artistOf = { it.artist?.primary?.firstOrNull()?.name().orEmpty() }
+                        )
+                        val diverseAlbums = HomeFeedAlgorithm.selectDiverse(
+                            candidates = dedupedAlbums,
+                            artistOf = { it.artist?.primary?.firstOrNull()?.name().orEmpty() },
+                            maxCount = 14,
+                            maxPerArtist = 2
+                        )
+                        albums.clear()
+                        for (results in diverseAlbums) {
                             val imageList = results.image
                             val imageUrl =
                                 if (!imageList.isNullOrEmpty()) imageList[imageList.size - 1]?.url ?: "" else ""
+                            val artistName = results.artist?.primary?.firstOrNull()?.name().orEmpty()
+                            val subtitle = if (artistName.isNotBlank()) artistName else "${results.language ?: ""} ${if (results.year > 0) results.year else ""}".trim()
                             albums.add(
                                 AlbumItem(
-                                    results.name(), results.language + " " + results.year,
+                                    results.name(), subtitle,
                                     imageUrl, results.id, "album"
                                 )
                             )
@@ -549,10 +650,12 @@ class MainActivity : AppCompatActivity() {
                         val playlistsSearch = Gson().fromJson(response, PlaylistsSearch::class.java)
                         Log.i(TAG, "onResponse: $response")
                         if (playlistsSearch?.success == true) {
-                            val resultsList = playlistsSearch.data?.results ?: emptyList()
+                            val rawPlaylists = playlistsSearch.data?.results.orEmpty().filterNotNull()
+                            val seenPlaylistTitles = HashSet<String>()
                             playlists.clear()
-                            for (results in resultsList) {
-                                if (results == null) continue
+                            for (results in rawPlaylists) {
+                                val normTitle = TrackNormalizer.normalizeTitle(results.name())
+                                if (normTitle.isNotEmpty() && !seenPlaylistTitles.add(normTitle)) continue
                                 val imageList = results.image
                                 val imageUrl =
                                     if (!imageList.isNullOrEmpty()) imageList[imageList.size - 1]?.url ?: "" else ""
@@ -603,11 +706,119 @@ class MainActivity : AppCompatActivity() {
             )
         }
         currentBinding.recommendationsRecyclerView?.adapter = ActivityMainHeroAdapter(dataShimmer)
+        currentBinding.categoriesRecyclerView?.adapter = ActivityMainAlbumItemAdapter(dataShimmer)
         currentBinding.newReleasesRecyclerView?.adapter = ActivityMainAlbumItemAdapter(dataShimmer)
         currentBinding.popularSongsRecyclerView.adapter = ActivityMainAlbumItemAdapter(dataShimmer)
         currentBinding.popularAlbumsRecyclerView.adapter = ActivityMainAlbumItemAdapter(dataShimmer)
         currentBinding.popularArtistsRecyclerView?.adapter = ActivityMainArtistsItemAdapter(artistsShimmer)
         currentBinding.playlistRecyclerView.adapter = ActivityMainPlaylistAdapter(dataShimmer.take(6).toMutableList())
+    }
+
+    private fun setupCategoryChips(inflatedBinding: ActivityMainBinding) {
+        val chipGroup = inflatedBinding.categoriesChipGroup
+        chipGroup.removeAllViews()
+        var firstChipId = View.NO_ID
+        val chipById = HashMap<Int, String>()
+
+        homeCategories.forEachIndexed { index, category ->
+            val chip = layoutInflater.inflate(
+                R.layout.item_home_category_chip,
+                chipGroup,
+                false
+            ) as com.google.android.material.chip.Chip
+            val chipId = View.generateViewId()
+            chip.id = chipId
+            chip.text = MoodCategoryCurator.curate(category).title
+            chipById[chipId] = category.title
+            if (index == 0) {
+                firstChipId = chipId
+                selectedCategoryTitle = category.title
+            }
+            chipGroup.addView(chip)
+        }
+
+        if (firstChipId != View.NO_ID) {
+            chipGroup.check(firstChipId)
+        }
+
+        chipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            val checkedId = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
+            val title = chipById[checkedId] ?: return@setOnCheckedStateChangeListener
+            if (title == selectedCategoryTitle && categorySongsCache.containsKey(title)) return@setOnCheckedStateChangeListener
+            selectedCategoryTitle = title
+            loadCategorySongs(title)
+        }
+    }
+
+    private fun loadCategorySongs(categoryTitle: String) {
+        val currentBinding = binding ?: return
+        val curatedTitle = MoodCategoryCurator.curate(
+            MoodCategoryCurator.defaultCategories.firstOrNull { it.title == categoryTitle }
+                ?: dev.melodify.uranophilelab.utils.MoodGenre(categoryTitle)
+        ).title
+        currentBinding.categoriesSubtitle?.text = "$curatedTitle songs"
+
+        val cached = categorySongsCache[categoryTitle]
+        if (cached != null) {
+            currentBinding.categoriesRecyclerView?.adapter = ActivityMainPopularSongs(cached.toMutableList())
+            currentBinding.categoriesRecyclerView?.scrollToPosition(0)
+            return
+        }
+
+        val shimmerItems: MutableList<AlbumItem?> = MutableList(8) {
+            AlbumItem("<shimmer>", "<shimmer>", "<shimmer>", "<shimmer>")
+        }
+        currentBinding.categoriesRecyclerView?.adapter = ActivityMainAlbumItemAdapter(shimmerItems)
+
+        val query = MoodCategoryCurator.buildCategoryQueries(categoryTitle).firstOrNull()
+            ?: "$categoryTitle hits"
+        val apiManager = ApiManager(this)
+        apiManager.searchSongs(query, 0, 20, object : RequestNetwork.RequestListener {
+            override fun onResponse(
+                tag: String?,
+                response: String?,
+                responseHeaders: HashMap<String?, Any?>?
+            ) {
+                val activeBinding = binding ?: return
+                try {
+                    val songSearch = Gson().fromJson(response, SongSearch::class.java)
+                    val rawSongs = songSearch?.data?.results.orEmpty()
+                        .filterNotNull()
+                        .filter { MoodCategoryCurator.isMusicTrack(it) }
+                    val deduped = HomeFeedAlgorithm.deduplicateByTrackKey(
+                        items = rawSongs,
+                        idOf = { it.id },
+                        titleOf = { it.name() },
+                        artistOf = { it.artists?.primary?.firstOrNull()?.name().orEmpty() }
+                    )
+                    val diverse = HomeFeedAlgorithm.selectDiverse(
+                        candidates = deduped,
+                        artistOf = { it.artists?.primary?.firstOrNull()?.name().orEmpty() },
+                        maxCount = 15,
+                        maxPerArtist = 2
+                    )
+                    val items = diverse.map { song ->
+                        val imageUrl = song.image?.lastOrNull()?.url ?: ""
+                        val artistName = song.artists?.primary?.firstOrNull()?.name().orEmpty()
+                        val subtitle = if (artistName.isNotBlank()) artistName else "${song.language ?: ""} ${song.year ?: ""}".trim()
+                        AlbumItem(song.name(), subtitle, imageUrl, song.id, "song")
+                    }
+                    if (items.isNotEmpty()) {
+                        categorySongsCache[categoryTitle] = items
+                    }
+                    if (selectedCategoryTitle == categoryTitle) {
+                        activeBinding.categoriesRecyclerView?.adapter = ActivityMainPopularSongs(items.toMutableList())
+                        activeBinding.categoriesRecyclerView?.scrollToPosition(0)
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "loadCategorySongs parse error for '$categoryTitle': ", e)
+                }
+            }
+
+            override fun onErrorResponse(tag: String?, message: String?) {
+                Log.w(TAG, "loadCategorySongs error for '$categoryTitle': $message")
+            }
+        })
     }
 
     private fun isFromThisYear(song: SongResponse.Song?, targetYear: Int): Boolean {
@@ -798,17 +1009,35 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateTrendingGrid() {
         val currentBinding = binding ?: return
-        val trendingItems = mutableListOf<AlbumItem?>()
-        val combined = ArrayList<AlbumItem?>()
-        combined.addAll(albums.filterNotNull())
-        combined.addAll(songs.filterNotNull())
-        combined.addAll(newReleaseSongs.filterNotNull())
-        combined.shuffle()
-        for (item in combined) {
-            if (item != null && item.id != "<shimmer>" && trendingItems.size < 6) {
-                trendingItems.add(item)
-            }
+        // Obsidian-Music algorithm: Listen Again (loyalty + rediscovery) first, backfilled with
+        // Made For You fresh discovery, interleaved popular songs & new releases — no random shuffle.
+        val quickPickKeys = recommendedSongs.filterNotNull().mapTo(HashSet()) {
+            TrackNormalizer.createTrackKey(it.albumTitle.orEmpty(), it.albumSubTitle.orEmpty())
         }
+        val candidates = ArrayList<AlbumItem>()
+        candidates.addAll(listenAgainSongs)
+        candidates.addAll(madeForYouSongs)
+        candidates.addAll(songs.filterNotNull())
+        candidates.addAll(newReleaseSongs.filterNotNull())
+        candidates.addAll(albums.filterNotNull())
+
+        val deduped = HomeFeedAlgorithm.deduplicateByTrackKey(
+            items = candidates.filter { it.id != "<shimmer>" && !it.id.isNullOrBlank() },
+            idOf = { it.id },
+            titleOf = { it.albumTitle.orEmpty() },
+            artistOf = { it.albumSubTitle.orEmpty() }
+        ).filter {
+            val key = TrackNormalizer.createTrackKey(it.albumTitle.orEmpty(), it.albumSubTitle.orEmpty())
+            key !in quickPickKeys
+        }
+
+        val trendingItems: MutableList<AlbumItem?> = HomeFeedAlgorithm.selectDiverse(
+            candidates = deduped,
+            artistOf = { it.albumSubTitle.orEmpty() },
+            maxCount = 6,
+            maxPerArtist = 2
+        ).toMutableList()
+
         if (trendingItems.isNotEmpty()) {
             currentBinding.trendingRecyclerView?.adapter =
                 ActivityMainTrendingAdapter(trendingItems)

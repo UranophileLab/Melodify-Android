@@ -78,24 +78,9 @@ class SettingsActivity : AppCompatActivity() {
         binding!!.storeInCache.setChecked(settingsSharedPrefManager.storeInCache)
         binding!!.playInBackground?.setChecked(settingsSharedPrefManager.playInBackground)
 
-        // Download Format selector (MP3 / M4A / OGG)
-        val currentFormat = settingsSharedPrefManager.downloadFormat
-        val formatCheckedId = when (currentFormat) {
-            TrackDownloader.DownloadFormat.MP3.extension -> R.id.format_mp3
-            TrackDownloader.DownloadFormat.OGG.extension -> R.id.format_ogg
-            else -> R.id.format_m4a
-        }
-        binding!!.downloadFormatChipGroup?.check(formatCheckedId)
-        binding!!.downloadFormatChipGroup?.setOnCheckedStateChangeListener { _, checkedIds ->
-            if (checkedIds.isNotEmpty()) {
-                val newExt = when (checkedIds[0]) {
-                    R.id.format_mp3 -> TrackDownloader.DownloadFormat.MP3.extension
-                    R.id.format_ogg -> TrackDownloader.DownloadFormat.OGG.extension
-                    else -> TrackDownloader.DownloadFormat.M4A.extension
-                }
-                settingsSharedPrefManager.downloadFormat = newExt
-            }
-        }
+        // Native M4A download format only
+        binding!!.downloadFormatChipGroup?.check(R.id.format_m4a)
+        settingsSharedPrefManager.downloadFormat = TrackDownloader.DownloadFormat.M4A.extension
 
         binding!!.themeChipGroup.setOnCheckedChangeListener { _: RadioGroup?, checkedId: Int ->
             settingsSharedPrefManager.theme =
@@ -322,9 +307,9 @@ class SettingsActivity : AppCompatActivity() {
             }
 
         var downloadFormat: String
-            get() = sharedPreferences.getString("download_format", TrackDownloader.DownloadFormat.M4A.extension) ?: TrackDownloader.DownloadFormat.M4A.extension
-            set(value) {
-                sharedPreferences.edit { putString("download_format", value) }
+            get() = TrackDownloader.DownloadFormat.M4A.extension
+            set(_) {
+                sharedPreferences.edit { putString("download_format", TrackDownloader.DownloadFormat.M4A.extension) }
             }
 
         var theme: String?

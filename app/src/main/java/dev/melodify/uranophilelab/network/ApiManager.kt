@@ -31,6 +31,55 @@ class ApiManager(context: Context?) {
         performJioSaavnSongSearch(query, page, limit, listener)
     }
 
+    /**
+     * Fetches genuine new releases from JioSaavn's editorial `content.getAlbums` feed
+     * filtered by the `L` language cookie (e.g., "hindi", "english", or comma-separated).
+     */
+    fun fetchNewReleases(
+        languages: String,
+        limit: Int = 40,
+        fallbackQuery: String = "latest songs",
+        listener: RequestNetwork.RequestListener
+    ) {
+        val directUrl = "https://www.jiosaavn.com/api.php"
+        val queryMap = HashMap<String?, Any?>()
+        queryMap["__call"] = "content.getAlbums"
+        queryMap["_format"] = "json"
+        queryMap["_marker"] = "0"
+        queryMap["api_version"] = "4"
+        queryMap["ctx"] = "web6dot0"
+        queryMap["p"] = 1
+        queryMap["n"] = limit
+
+        val req = newRequestNetwork()
+        req.headers?.set("Cookie", "L=$languages")
+        req.headers?.set("User-Agent", "Mozilla/5.0")
+        req.setParams(queryMap, RequestNetworkController.REQUEST_PARAM)
+        req.startRequestNetwork(
+            RequestNetworkController.GET,
+            directUrl,
+            "",
+            object : RequestNetwork.RequestListener {
+                override fun onResponse(
+                    tag: String?,
+                    response: String?,
+                    responseHeaders: HashMap<String?, Any?>?
+                ) {
+                    val parsed = parseJioSaavnNewReleases(response)
+                    if (!parsed.isNullOrEmpty()) {
+                        listener.onResponse(tag, parsed, responseHeaders)
+                    } else {
+                        performJioSaavnSongSearch(fallbackQuery, 1, limit, listener)
+                    }
+                }
+
+                override fun onErrorResponse(tag: String?, message: String?) {
+                    performJioSaavnSongSearch(fallbackQuery, 1, limit, listener)
+                }
+            }
+        )
+    }
+
     fun performJioSaavnSongSearch(
         query: String, page: Int?, limit: Int?,
         listener: RequestNetwork.RequestListener
@@ -585,6 +634,33 @@ class ApiManager(context: Context?) {
             }
         }
 
+        fun parseJioSaavnNewReleases(responseJson: String?): String? {
+            if (responseJson.isNullOrEmpty()) return null
+            return try {
+                val root = JsonParser.parseString(responseJson).asJsonObject
+                val dataArray = if (root.has("data") && root.get("data").isJsonArray) {
+                    root.getAsJsonArray("data")
+                } else return null
+                val songResults = com.google.gson.JsonArray()
+                for (elem in dataArray) {
+                    if (!elem.isJsonObject) continue
+                    val obj = elem.asJsonObject
+                    if (obj.optString("type").equals("song", ignoreCase = true)) {
+                        songResults.add(obj)
+                    }
+                }
+                if (songResults.size() == 0) return null
+                val wrapped = com.google.gson.JsonObject().apply {
+                    addProperty("total", songResults.size())
+                    addProperty("start", 1)
+                    add("results", songResults)
+                }
+                parseJioSaavnSearchResults(wrapped.toString())
+            } catch (_: Exception) {
+                null
+            }
+        }
+
         fun parseJioSaavnSearchResults(responseJson: String?): String? {
             if (responseJson.isNullOrEmpty()) return null
             try {
@@ -614,6 +690,13 @@ class ApiManager(context: Context?) {
                     val label = moreInfo?.optString("label") ?: ""
                     val music = moreInfo?.optString("music") ?: ""
                     val singers = moreInfo?.optString("singers") ?: ""
+                    val releaseDate = moreInfo?.optString("release_date")?.takeIf { it.isNotBlank() }
+                        ?: obj.optString("release_date").takeIf { it.isNotBlank() }
+                    val durationSec = (moreInfo?.optString("duration")?.toDoubleOrNull()
+                        ?: obj.optString("duration").toDoubleOrNull())
+                    val rawPlayCount = obj.optString("play_count").replace(",", "").toLongOrNull()
+                        ?: moreInfo?.optString("play_count")?.replace(",", "")?.toLongOrNull()
+                    val playCountInt = rawPlayCount?.coerceIn(0L, Int.MAX_VALUE.toLong())?.toInt()
 
                     val primaryArtistName = when {
                         singers.isNotBlank() -> singers
@@ -632,6 +715,9 @@ class ApiManager(context: Context?) {
                         "name" to title,
                         "type" to "song",
                         "year" to year,
+                        "releaseDate" to releaseDate,
+                        "duration" to durationSec,
+                        "playCount" to playCountInt,
                         "language" to language,
                         "label" to label,
                         "explicitContent" to false,
