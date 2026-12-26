@@ -129,6 +129,8 @@ object AnimatedMenuHelper {
             val newFavState = prefs.toggleFavorite(item)
             if (newFavState) {
                 ListeningEventTracker.onTrackLiked(songId)
+            } else {
+                ListeningEventTracker.onTrackUnliked(songId)
             }
             onFavoriteToggled?.invoke(newFavState)
             val msg = if (newFavState) "Added to Favorites" else "Removed from Favorites"
@@ -169,6 +171,7 @@ object AnimatedMenuHelper {
         shareView.iconImageView?.setImageResource(R.drawable.share_24px)
         shareView.setOnClickListener {
             bottomSheetDialog.dismiss()
+            ListeningEventTracker.onTrackShared(songId)
             val sendIntent = Intent().apply {
                 action = Intent.ACTION_SEND
                 putExtra(Intent.EXTRA_TEXT, "Listen to $title by $artist on Melodify!\nhttps://saavn.me/s/$songId")
@@ -385,6 +388,7 @@ object AnimatedMenuHelper {
                     songs = arrayListOf(newSong)
                 )
                 prefs.addLibraryToSavedLibraries(newLib)
+                ListeningEventTracker.onTrackAddedToPlaylist(songId)
                 Toast.makeText(activity, "Created \"$name\" & added song", Toast.LENGTH_SHORT).show()
             }
             dialog.show()
@@ -430,6 +434,7 @@ object AnimatedMenuHelper {
                                 lists[idx] = updatedLib
                             }
                             prefs.savedLibrariesData = SavedLibraries(lists)
+                            ListeningEventTracker.onTrackAddedToPlaylist(songId)
                             Toast.makeText(activity, "Added to ${targetPlaylist.name}", Toast.LENGTH_SHORT).show()
                         }
                     }

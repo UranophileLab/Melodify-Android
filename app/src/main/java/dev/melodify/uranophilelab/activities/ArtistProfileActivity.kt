@@ -8,6 +8,8 @@ import android.view.MenuItem
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.appbar.AppBarLayout
 import com.google.gson.Gson
@@ -39,6 +41,11 @@ class ArtistProfileActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityArtistProfileBinding.inflate(layoutInflater)
         setContentView(binding!!.getRoot())
+        ViewCompat.setOnApplyWindowInsetsListener(binding!!.root) { view, insets ->
+            val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(navBars.left, 0, navBars.right, navBars.bottom)
+            insets
+        }
         MiniPlayerHelper.initMiniPlayer(this)
 
         setSupportActionBar(binding!!.collapsingToolbar)

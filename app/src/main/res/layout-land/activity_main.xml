@@ -237,8 +237,12 @@
                     app:layout_constraintTop_toBottomOf="@id/categories_section">
 
                     <TextView
+                        android:id="@+id/popular_songs_header"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:fontFamily="@font/avenir_next_bold"
                         android:includeFontPadding="false"
                         android:text="Popular Songs"
@@ -382,17 +386,26 @@
 
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
+    <dev.melodify.uranophilelab.utils.customview.ScrollTopBlurView
+        android:id="@+id/top_blur_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/_48sdp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <include
         android:id="@+id/mini_player"
         layout="@layout/layout_mini_player"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/_14sdp"
         android:layout_marginBottom="@dimen/_4sdp"
         app:layout_constraintBottom_toTopOf="@+id/bottom_nav_bar"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
-    <dev.melodify.uranophilelab.utils.customview.AurisGlassNavBar
+    <dev.melodify.uranophilelab.utils.customview.MelodifyGlassNavBar
         android:id="@+id/bottom_nav_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

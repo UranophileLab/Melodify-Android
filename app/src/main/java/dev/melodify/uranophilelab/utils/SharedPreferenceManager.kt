@@ -804,7 +804,8 @@ class SharedPreferenceManager private constructor(context: Context) {
             "preferred_provider",
             "eq_enabled",
             "eq_preset_id",
-            "eq_gains"
+            "eq_gains",
+            TasteProfileStore.STORAGE_KEY
         )
         savedLibrariesData?.lists?.forEach { lib ->
             lib?.id?.takeIf { it.isNotBlank() }?.let { preserved.add(it) }

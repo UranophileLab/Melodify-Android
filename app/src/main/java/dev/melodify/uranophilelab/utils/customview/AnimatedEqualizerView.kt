@@ -11,7 +11,7 @@ import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 
 /**
- * Modern animated equalizer wave indicator (Echo & Auris style)
+ * Modern animated equalizer wave indicator (Echo & Melodify style)
  * Animates 3 smooth vertical audio bars when music is actively playing.
  */
 class AnimatedEqualizerView @JvmOverloads constructor(

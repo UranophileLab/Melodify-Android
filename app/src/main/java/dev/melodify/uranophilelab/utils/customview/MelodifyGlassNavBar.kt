@@ -2,16 +2,19 @@ package dev.melodify.uranophilelab.utils.customview
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Outline
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.widget.NestedScrollView
 import dev.melodify.uranophilelab.R
-import dev.melodify.uranophilelab.databinding.ViewAurisGlassNavBarBinding
+import dev.melodify.uranophilelab.databinding.ViewMelodifyGlassNavBarBinding
 import dev.melodify.uranophilelab.utils.HapticUtil
 
 /**
@@ -21,13 +24,13 @@ import dev.melodify.uranophilelab.utils.HapticUtil
  * - Traveling frosted oval lens indicator with spring interpolation
  * - Vibrant brand coral-red active tab icon/label matching Light & Dark themes
  */
-class AurisGlassNavBar @JvmOverloads constructor(
+class MelodifyGlassNavBar @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
 ) : FrameLayout(context, attrs, defStyleAttr) {
 
-    private val binding: ViewAurisGlassNavBarBinding
+    private val binding: ViewMelodifyGlassNavBarBinding
 
     var onTabSelectedListener: ((tabId: Int) -> Unit)? = null
     private var currentSelectedTabId: Int = R.id.nav_home
@@ -39,7 +42,7 @@ class AurisGlassNavBar @JvmOverloads constructor(
     private var pillAnimator: ValueAnimator? = null
 
     init {
-        binding = ViewAurisGlassNavBarBinding.inflate(LayoutInflater.from(context), this)
+        binding = ViewMelodifyGlassNavBarBinding.inflate(LayoutInflater.from(context), this)
         clipChildren = false
         clipToPadding = false
 
@@ -56,10 +59,41 @@ class AurisGlassNavBar @JvmOverloads constructor(
         tabLabels[R.id.nav_library] = binding.tabLibraryLabel
 
         setupClickListeners()
+        setupGlassOutlines()
 
         post {
             movePillToTab(currentSelectedTabId, animate = false)
         }
+    }
+
+    private fun setupGlassOutlines() {
+        val pillOutlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                if (view.width > 0 && view.height > 0) {
+                    val radius = minOf(view.width, view.height) / 2f
+                    outline.setRoundRect(0, 0, view.width, view.height, radius)
+                }
+            }
+        }
+        binding.navGlassContainer.outlineProvider = pillOutlineProvider
+        binding.navGlassContainer.clipToOutline = true
+
+        binding.tabSearch.outlineProvider = pillOutlineProvider
+        binding.tabSearch.clipToOutline = true
+    }
+
+    fun attachBackdrop(nestedScrollView: NestedScrollView, scrollableContent: View) {
+        binding.navBlurBg.attachToScrollView(nestedScrollView, scrollableContent)
+        binding.searchBlurBg.attachToScrollView(nestedScrollView, scrollableContent)
+
+        val overlayAlpha = if (binding.navBlurBg.isLiveBlurSupported) 0.50f else 1.0f
+        binding.navGlassOverlay.alpha = overlayAlpha
+        binding.searchGlassOverlay.alpha = overlayAlpha
+    }
+
+    fun refreshBackdrop() {
+        binding.navBlurBg.refresh()
+        binding.searchBlurBg.refresh()
     }
 
     private fun setupClickListeners() {

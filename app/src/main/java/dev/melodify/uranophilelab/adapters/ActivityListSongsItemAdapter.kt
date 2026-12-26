@@ -106,6 +106,8 @@ class ActivityListSongsItemAdapter(private val data: MutableList<Song>) :
                 val newFavState = prefs.toggleFavorite(item)
                 if (newFavState) {
                     ListeningEventTracker.onTrackLiked(songId)
+                } else {
+                    ListeningEventTracker.onTrackUnliked(songId)
                 }
                 favIcon.visibility = if (newFavState) View.VISIBLE else View.GONE
             }

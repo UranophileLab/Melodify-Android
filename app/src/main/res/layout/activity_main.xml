@@ -277,7 +277,7 @@
 
                 </LinearLayout>
 
-                <!-- Song Categories Section -->
+                <!-- Browse by Mood & Genre Section -->
                 <LinearLayout
                     android:id="@+id/categories_section"
                     android:layout_width="match_parent"
@@ -318,7 +318,7 @@
                                 android:layout_marginTop="@dimen/_2sdp"
                                 android:fontFamily="@font/avenir_next_regular"
                                 android:includeFontPadding="false"
-                                android:text="Browse songs by mood, genre &amp; language"
+                                android:text="Explore by mood and genre"
                                 android:textColor="@color/textSec"
                                 android:textSize="@dimen/_10ssp" />
 
@@ -540,11 +540,16 @@
                     android:orientation="vertical">
 
                     <LinearLayout
+                        android:id="@+id/popular_songs_header"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="@dimen/_16sdp">
+                        android:paddingHorizontal="@dimen/_16sdp"
+                        android:paddingVertical="@dimen/_2sdp">
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -747,19 +752,29 @@
 
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
+    <!-- Scroll-driven frosted blur overlay at the top edge when scrolling -->
+    <dev.melodify.uranophilelab.utils.customview.ScrollTopBlurView
+        android:id="@+id/top_blur_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/_64sdp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <!-- Floating Liquid Glass MiniPlayer Capsule -->
     <include
         android:id="@+id/mini_player"
         layout="@layout/layout_mini_player"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/_14sdp"
         android:layout_marginBottom="@dimen/_8sdp"
         app:layout_constraintBottom_toTopOf="@+id/bottom_nav_bar"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
     <!-- Floating Liquid Glass Navigation Bar + Detached Search Orb -->
-    <dev.melodify.uranophilelab.utils.customview.AurisGlassNavBar
+    <dev.melodify.uranophilelab.utils.customview.MelodifyGlassNavBar
         android:id="@+id/bottom_nav_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

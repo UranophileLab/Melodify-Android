@@ -21,6 +21,19 @@
 -keep class dev.melodify.uranophilelab.activities.ListActivity$ArtistData { *; }
 -keep class dev.melodify.uranophilelab.utils.TrackDownloader$DownloadedTrack { *; }
 -keep class dev.melodify.uranophilelab.utils.SharedPreferenceManager$** { *; }
+-keep class dev.melodify.uranophilelab.utils.TasteProfile { *; }
+-keep class dev.melodify.uranophilelab.utils.TasteProfile$** { *; }
+-keep class dev.melodify.uranophilelab.utils.AffinityEntry { *; }
+-keep class dev.melodify.uranophilelab.utils.SongSignalRecord { *; }
+-keep class dev.melodify.uranophilelab.utils.TimeBucket { *; }
+-keep class dev.melodify.uranophilelab.utils.RecommendationMode { *; }
+-keep class dev.melodify.uranophilelab.utils.CandidateSource { *; }
+-keep class dev.melodify.uranophilelab.utils.RecommendationReason { *; }
+-keep class dev.melodify.uranophilelab.utils.ScoredCandidate { *; }
+-keep class dev.melodify.uranophilelab.utils.ScoreBreakdown { *; }
+-keep class dev.melodify.uranophilelab.utils.CandidateBatch { *; }
+-keep class dev.melodify.uranophilelab.utils.SeedPlan { *; }
+-keep class dev.melodify.uranophilelab.utils.SignalInput { *; }
 
 # ─── OkHttp ───────────────────────────────────────────────────────────────────
 -dontwarn okhttp3.**

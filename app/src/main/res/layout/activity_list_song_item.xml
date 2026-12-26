@@ -17,7 +17,8 @@
         android:orientation="horizontal"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:paddingHorizontal="@dimen/_12sdp"
+        android:paddingStart="@dimen/_14sdp"
+        android:paddingEnd="@dimen/_12sdp"
         android:paddingVertical="@dimen/_6sdp">
 
         <com.google.android.material.card.MaterialCardView

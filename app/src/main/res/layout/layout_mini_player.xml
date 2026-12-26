@@ -23,22 +23,43 @@
     app:strokeWidth="1dp"
     tools:visibility="visible">
 
-    <!-- Container for content and subtle bottom progress bar -->
+    <!-- Fixed capsule height matches MelodifyGlassNavBar so match_parent blur children never inflate vertically -->
     <FrameLayout
+        android:id="@+id/play_bar_inner_container"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_auris_glass_sheen">
+        android:layout_height="@dimen/_48sdp">
+
+        <!-- Live Blurred Backdrop Layer (matches MelodifyGlassNavBar) -->
+        <dev.melodify.uranophilelab.utils.customview.LiquidGlassBackdropView
+            android:id="@+id/play_bar_blur_bg"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- Frosted Glass Tint & Specular Rim Overlay -->
+        <View
+            android:id="@+id/play_bar_glass_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_melodify_glass_bar"
+            android:visibility="gone" />
+
+        <!-- Fallback Specular Sheen when live blur is not attached -->
+        <View
+            android:id="@+id/play_bar_sheen_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_melodify_glass_sheen" />
 
         <!-- Main content row -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="@dimen/_8sdp"
-            android:paddingTop="@dimen/_6sdp"
+            android:paddingTop="@dimen/_5sdp"
             android:paddingEnd="@dimen/_10sdp"
-            android:paddingBottom="@dimen/_6sdp">
+            android:paddingBottom="@dimen/_5sdp">
 
             <!-- Crisp rounded square album thumbnail -->
             <com.google.android.material.card.MaterialCardView

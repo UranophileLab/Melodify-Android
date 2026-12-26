@@ -83,6 +83,8 @@ class SongHistoryAdapter(
                 val newFavState = prefs.toggleFavorite(currentItem)
                 if (newFavState) {
                     ListeningEventTracker.onTrackLiked(currentSongId)
+                } else {
+                    ListeningEventTracker.onTrackUnliked(currentSongId)
                 }
                 if (isFavoritesMode && !newFavState) {
                     data.removeAt(currentPos)

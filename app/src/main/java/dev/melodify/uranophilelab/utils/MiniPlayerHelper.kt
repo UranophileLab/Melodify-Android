@@ -4,15 +4,19 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.Outline
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.net.toUri
+import androidx.core.widget.NestedScrollView
 import dev.melodify.uranophilelab.R
 import dev.melodify.uranophilelab.activities.MusicOverviewActivity
 import com.bumptech.glide.Glide
@@ -24,6 +28,7 @@ import dev.melodify.uranophilelab.activities.ListActivity
 import dev.melodify.uranophilelab.records.SongResponse
 import dev.melodify.uranophilelab.network.ApiManager
 import dev.melodify.uranophilelab.network.utility.RequestNetwork
+import dev.melodify.uranophilelab.utils.customview.LiquidGlassBackdropView
 import java.lang.ref.WeakReference
 
 object MiniPlayerHelper {
@@ -84,7 +89,33 @@ object MiniPlayerHelper {
             showQueueBottomSheet(activity)
         }
     }
-    
+
+    private val pillOutlineProvider = object : ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: Outline) {
+            if (view.width > 0 && view.height > 0) {
+                val radius = minOf(view.width, view.height) / 2f
+                outline.setRoundRect(0, 0, view.width, view.height, radius)
+            }
+        }
+    }
+
+    fun attachBackdrop(
+        activity: AppCompatActivity,
+        nestedScrollView: NestedScrollView,
+        scrollableContent: View,
+    ) {
+        val blurBg = activity.findViewById<LiquidGlassBackdropView>(R.id.play_bar_blur_bg) ?: return
+        blurBg.attachToScrollView(nestedScrollView, scrollableContent)
+        activity.findViewById<View>(R.id.play_bar_inner_container)?.let { inner ->
+            inner.outlineProvider = pillOutlineProvider
+            inner.clipToOutline = true
+        }
+    }
+
+    fun refreshBackdrop(activity: AppCompatActivity) {
+        activity.findViewById<LiquidGlassBackdropView>(R.id.play_bar_blur_bg)?.refresh()
+    }
+
     fun onActivityResume(activity: AppCompatActivity) {
         activeActivity = WeakReference(activity)
         handler.removeCallbacks(updateRunnable)
@@ -103,6 +134,7 @@ object MiniPlayerHelper {
             ?: activity.findViewById<View>(R.id.mini_player) 
             ?: return
         
+        val wasHidden = playBar.visibility != View.VISIBLE
         if (MusicPlayerManager.MUSIC_ID.isNullOrBlank()) {
             playBar.visibility = View.GONE
             return
@@ -171,17 +203,68 @@ object MiniPlayerHelper {
         val iconColor = ContextCompat.getColor(activity, R.color.glass_icon_primary)
 
         val density = activity.resources.displayMetrics.density
-        if (playBar is com.google.android.material.card.MaterialCardView) {
-            playBar.setCardBackgroundColor(bgCardColor)
-            playBar.strokeColor = strokeColor
-            playBar.strokeWidth = (density * 1.0f).toInt().coerceAtLeast(1)
-            playBar.radius = density * 999f
+        val blurBg = activity.findViewById<LiquidGlassBackdropView>(R.id.play_bar_blur_bg)
+        val glassOverlay = activity.findViewById<View>(R.id.play_bar_glass_overlay)
+        val sheenOverlay = activity.findViewById<View>(R.id.play_bar_sheen_overlay)
+        val innerContainer = activity.findViewById<View>(R.id.play_bar_inner_container)
+        val useLiveBlur = blurBg != null && blurBg.isLiveBlurSupported && blurBg.hasTarget
+
+        if (useLiveBlur) {
+            innerContainer?.outlineProvider = pillOutlineProvider
+            innerContainer?.clipToOutline = true
+
+            if (playBar is com.google.android.material.card.MaterialCardView) {
+                playBar.setCardBackgroundColor(Color.TRANSPARENT)
+                playBar.strokeColor = strokeColor
+                playBar.strokeWidth = (density * 1.0f).toInt().coerceAtLeast(1)
+                playBar.radius = density * 999f
+                playBar.outlineProvider = pillOutlineProvider
+                playBar.clipToOutline = true
+            } else {
+                playBar.background = null
+                playBar.outlineProvider = pillOutlineProvider
+                playBar.clipToOutline = true
+            }
+
+            sheenOverlay?.visibility = View.GONE
+            glassOverlay?.visibility = View.VISIBLE
+            if (isNightMode) {
+                val tinted = ColorUtils.setAlphaComponent(bgCardColor, 0x82)
+                glassOverlay?.background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(
+                        tinted,
+                        ColorUtils.setAlphaComponent(bgCardColor, 0x6E),
+                    ),
+                ).apply {
+                    cornerRadius = density * 999f
+                    setStroke((density * 0.75f).toInt().coerceAtLeast(1), ContextCompat.getColor(activity, R.color.glass_pill_rim_highlight))
+                }
+                glassOverlay?.alpha = 1.0f
+            } else {
+                glassOverlay?.setBackgroundResource(R.drawable.bg_melodify_glass_bar)
+                glassOverlay?.alpha = 0.50f
+            }
+
+            blurBg.refresh()
+            if (wasHidden) {
+                blurBg.post { blurBg.refresh() }
+            }
         } else {
-            val gradientDrawable = GradientDrawable()
-            gradientDrawable.setColor(bgCardColor)
-            gradientDrawable.cornerRadius = density * 999f
-            gradientDrawable.setStroke((density * 1.0f).toInt().coerceAtLeast(1), strokeColor)
-            playBar.background = gradientDrawable
+            glassOverlay?.visibility = View.GONE
+            sheenOverlay?.visibility = View.VISIBLE
+            if (playBar is com.google.android.material.card.MaterialCardView) {
+                playBar.setCardBackgroundColor(bgCardColor)
+                playBar.strokeColor = strokeColor
+                playBar.strokeWidth = (density * 1.0f).toInt().coerceAtLeast(1)
+                playBar.radius = density * 999f
+            } else {
+                val gradientDrawable = GradientDrawable()
+                gradientDrawable.setColor(bgCardColor)
+                gradientDrawable.cornerRadius = density * 999f
+                gradientDrawable.setStroke((density * 1.0f).toInt().coerceAtLeast(1), strokeColor)
+                playBar.background = gradientDrawable
+            }
         }
 
         titleText?.setTextColor(primaryTextColor)

@@ -35,16 +35,17 @@ You can also download the latest APK directly from [GitHub Releases](https://git
 ## Highlights
 
 - **100% Ad-Free & Privacy-First**: Zero ads, no account registration required, no telemetry, and zero user data tracking.
-- **Auris Liquid Glass UI**: Translucent floating stadium navigation capsule with traveling specular active pill indicator and smooth spring physics.
+- **Melodify Liquid Glass UI & Live Blur**: Translucent floating stadium navigation bar, detached circular Search orb, and floating mini-player featuring real-time GPU backdrop blur (`RenderEffect` on Android 12+), scroll-driven top edge blur (`ScrollTopBlurView`), and a traveling active tab pill with spring physics.
+- **Editorial Home Discovery**: Time-of-day hero mixes, **Quick Picks**, **Categories** with instant filter chips, and curated **New Releases** across Local, Country, and Global feeds.
+- **On-Device Taste Profile & Smart Recommendations**: Pure-Kotlin recommendation engine (`TasteProfileEngine`) with time-decayed taste profiling from completions, skips, fast-skips, replays, likes, playlists, shares, and time-of-day context—using multi-seed candidate scoring and MMR diversity re-ranking with zero cloud tracking.
 - **Vibrant Themes & Dark Mode**: Modern Coral Red & OLED Deep Dark theme support with seamless Light, Dark, or System mode switching.
+- **Floating Mini-Player & Smart Queue**: Unified stadium glass capsule aligned with the navigation bar, live backdrop blur, hairline playback progress, animated audio wave equalizer bars, album art swipe gestures, and drag-and-drop queue reordering.
+- **Mood Browsing & Ranked Global Search**: Instant global search across songs, albums, artists, playlists, and lyrics with relevance ranking (`SearchResultRanker`), mood/category browse cards, quick search chips, and live in-playlist filtering.
 - **10-Band Built-in Equalizer**: Custom 10-band interactive Equalizer featuring real-time EQ response curves (`EqCurveView`), custom band sliders, and built-in audio presets (Bass Boost, Vocal Booster, Acoustic, Rock, Pop, and more).
 - **Variable Playback Speed**: Fine-tune listening speed from 0.5x up to 2.0x in real time.
 - **Hi-Res Audio Streaming & Downloads**: Customizable streaming and download bitrates from Lossless (24-bit / 96 kHz Hi-Res) and 320kbps down to 12kbps data-saving mode.
-- **Multi-Format Downloads & ID3 Tagging**: Download tracks in MP3, M4A, or OGG format, with embedded high-resolution album artwork and full ID3 metadata tags powered by JAudioTagger.
+- **Native M4A Downloads & Metadata Tagging**: Fast, lossless-conversion-free native M4A (AAC) downloads with embedded high-resolution album artwork and full metadata tags powered by JAudioTagger.
 - **Dual-Source Synchronized Lyrics**: Real-time LRC synchronized scrolling lyrics powered by JioSaavn and LRCLIB integrations with live line tracking and tap-to-toggle lyrics view.
-- **Smart Recommendation Engine**: Intelligent recommendation algorithm that queues similar, non-repeating songs based on your current track and listening history.
-- **Floating Mini-Player & Smart Queue**: Persistent stadium mini-player with live playback progress, animated audio wave equalizer bars, album art swipe gestures, and drag-and-drop queue reordering.
-- **In-Playlist & Global Search**: Instant global search across songs, albums, artists, playlists, and lyrics with quick search chips and live real-time filtering inside albums and playlists.
 - **Library Management & JSON Backup**: Organize favorite songs, albums, and custom playlists, with complete JSON **Export & Import** backup and restore capability.
 - **Sleep Timer**: Built-in sleep timer with presets (15 to 60 minutes), custom duration input, or "End of Track" auto-pause.
 - **Interactive Home Screen Widget**: Control playback and view real-time album artwork directly from your Android home screen.
@@ -57,7 +58,7 @@ You can also download the latest APK directly from [GitHub Releases](https://git
 ### Prerequisites
 
 * [Android Studio](https://developer.android.com/studio) (Ladybug / Meerkat or later recommended)
-* Java Development Kit (JDK 17+)
+* Java Development Kit (JDK 21)
 * Android SDK with Build Tools (Target SDK 36, Compile SDK 37)
 * An Android device or emulator running Android 7.0 (API level 24) or higher
 

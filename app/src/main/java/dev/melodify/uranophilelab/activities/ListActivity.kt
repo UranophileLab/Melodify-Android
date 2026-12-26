@@ -48,12 +48,9 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageView
 import androidx.palette.graphics.Palette
-import androidx.transition.ChangeBounds
-import androidx.transition.TransitionManager
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
 import dev.melodify.uranophilelab.utils.TrackDownloader
@@ -553,11 +550,6 @@ class ListActivity : AppCompatActivity() {
                             )
                         }
 
-                        val parentGroup = b.root as? ViewGroup
-                        if (parentGroup != null) {
-                            val changeBounds = ChangeBounds().apply { duration = 400 }
-                            TransitionManager.beginDelayedTransition(parentGroup, changeBounds)
-                        }
                         b.main.background = dynamicGradient
                     }
                 }
@@ -715,9 +707,10 @@ class ListActivity : AppCompatActivity() {
     private fun onUserCreatedFetch() {
         isUserCreated = true
 
-        binding!!.shareIcon.visibility = View.INVISIBLE
+        binding!!.shareIcon.visibility = View.GONE
         // binding.moreIcon.setVisibility(View.INVISIBLE);
-        binding!!.addToLibrary.visibility = View.INVISIBLE
+        binding!!.addToLibrary.visibility = View.GONE
+        findViewById<View>(R.id.add_to_library_card)?.visibility = View.GONE
         if (albumItem?.id == "liked_songs") {
             binding?.addMoreSongs?.visibility = View.GONE
         } else {

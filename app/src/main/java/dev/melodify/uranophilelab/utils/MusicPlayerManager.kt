@@ -676,6 +676,8 @@ object MusicPlayerManager {
                     }
                     firstSong.image?.lastOrNull()?.url?.let { IMAGE_URL = it }
                     setMusicDetails(IMAGE_URL, MUSIC_TITLE, MUSIC_DESCRIPTION, MUSIC_ID)
+                    ListeningEventTracker.updateCurrentSongMetadata(firstSong)
+                    RecommendationManager.recordSongMetadata(firstSong)
 
                     resolveStreamAndPlay(firstSong, ctx)
 

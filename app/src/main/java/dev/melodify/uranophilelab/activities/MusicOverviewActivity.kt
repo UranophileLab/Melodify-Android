@@ -626,6 +626,8 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
             val added = prefs.toggleFavorite(songItem)
             if (added) {
                 ListeningEventTracker.onTrackLiked(songId)
+            } else {
+                ListeningEventTracker.onTrackUnliked(songId)
             }
             updateFavoriteStatus()
             val msg = if (added) "Added to Favorites" else "Removed from Favorites"
@@ -635,6 +637,7 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
         binding!!.shareIcon.setOnClickListener(View.OnClickListener { v ->
             HapticUtil.tap(v)
             if (SHARE_URL.isBlank()) return@OnClickListener
+            activeTrackId()?.let { ListeningEventTracker.onTrackShared(it) }
             val sendIntent = Intent()
             sendIntent.action = Intent.ACTION_SEND
             sendIntent.putExtra(Intent.EXTRA_TEXT, SHARE_URL)
