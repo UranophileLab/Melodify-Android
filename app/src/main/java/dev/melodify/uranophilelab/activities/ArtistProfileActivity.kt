@@ -39,57 +39,66 @@ class ArtistProfileActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityArtistProfileBinding.inflate(layoutInflater)
-        setContentView(binding!!.getRoot())
-        ViewCompat.setOnApplyWindowInsetsListener(binding!!.root) { view, insets ->
+        val b = ActivityArtistProfileBinding.inflate(layoutInflater)
+        binding = b
+        setContentView(b.getRoot())
+        ViewCompat.setOnApplyWindowInsetsListener(b.root) { view, insets ->
             val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout())
             view.setPadding(navBars.left, 0, navBars.right, navBars.bottom)
             insets
         }
         MiniPlayerHelper.initMiniPlayer(this)
+        val artistScroll = b.nestedScrollView
+        val artistContent = b.artistContentContainer
+        if (artistScroll != null && artistContent != null) {
+            MiniPlayerHelper.attachBackdropView(this, artistScroll, artistContent)
+            artistContent.postDelayed({
+                if (!isFinishing && !isDestroyed) MiniPlayerHelper.refreshBackdrop(this)
+            }, 350L)
+        }
 
-        setSupportActionBar(binding!!.collapsingToolbar)
-        if (supportActionBar != null) supportActionBar!!.setDisplayShowTitleEnabled(false)
-        binding!!.collapsingToolbarLayout.setExpandedTitleColor(getResources().getColor(android.R.color.transparent))
+        setSupportActionBar(b.collapsingToolbar)
+        supportActionBar?.setDisplayShowTitleEnabled(false)
+        b.collapsingToolbarLayout.setExpandedTitleColor(getResources().getColor(android.R.color.transparent))
 
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
         window.statusBarColor = Color.TRANSPARENT
 
-        supportActionBar!!.setDisplayHomeAsUpEnabled(true)
-        supportActionBar!!.setDisplayShowHomeEnabled(true)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        supportActionBar?.setDisplayShowHomeEnabled(true)
 
         //        binding.collapsingToolbarLayout.setTitle("Artist Name");
-        binding!!.collapsingToolbarAppbarlayout.addOnOffsetChangedListener { _: AppBarLayout?, verticalOffset: Int ->
+        b.collapsingToolbarAppbarlayout.addOnOffsetChangedListener { _: AppBarLayout?, verticalOffset: Int ->
 //            if (verticalOffset == 0) {} else {}
         }
 
-        binding!!.topSongsRecyclerview.setLayoutManager(LinearLayoutManager(this))
-        binding!!.topAlbumsRecyclerview.setLayoutManager(LinearLayoutManager(this))
-        binding!!.topSinglesRecyclerview.setLayoutManager(LinearLayoutManager(this))
-        binding!!.topSongsRecyclerview.attachSnapHelper()
-        binding!!.topAlbumsRecyclerview.attachSnapHelper()
-        binding!!.topSinglesRecyclerview.attachSnapHelper()
+        b.topSongsRecyclerview.setLayoutManager(LinearLayoutManager(this))
+        b.topAlbumsRecyclerview.setLayoutManager(LinearLayoutManager(this))
+        b.topSinglesRecyclerview.setLayoutManager(LinearLayoutManager(this))
+        b.topSongsRecyclerview.attachSnapHelper()
+        b.topAlbumsRecyclerview.attachSnapHelper()
+        b.topSinglesRecyclerview.attachSnapHelper()
 
-        binding!!.topSongsSeeMore.setOnClickListener { v: View? ->
+        b.topSongsSeeMore.setOnClickListener { _: View? ->
             startActivity(
                 Intent(this@ArtistProfileActivity, SeeMoreActivity::class.java).putExtra(
                         "id",
                         artistId
                     ).putExtra("type", ActivitySeeMoreListAdapter.Mode.TOP_SONGS.name)
-                    .putExtra("artist_name", binding!!.artistName.text.toString())
+                    .putExtra("artist_name", binding?.artistName?.text?.toString().orEmpty())
             )
         }
-        binding!!.topAlbumsSeeMore.setOnClickListener {
+        b.topAlbumsSeeMore.setOnClickListener {
             startActivity(
                 Intent(this@ArtistProfileActivity, SeeMoreActivity::class.java).putExtra(
                         "id",
                         artistId
                     ).putExtra("type", ActivitySeeMoreListAdapter.Mode.TOP_ALBUMS.name)
-                    .putExtra("artist_name", binding!!.artistName.text.toString())
+                    .putExtra("artist_name", binding?.artistName?.text?.toString().orEmpty())
             )
         }
-        binding!!.topSinglesSeeMore.visibility = View.GONE
+        b.topSinglesSeeMore.visibility = View.GONE
 
         //binding.topSinglesSeeMore.setOnClickListener(v -> startActivity(seeMoreIntent.putExtra("type", ActivitySeeMoreListAdapter.Mode.TOP_SINGLES.name())));
         showShimmerData()
@@ -99,6 +108,7 @@ class ArtistProfileActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         MiniPlayerHelper.onActivityResume(this)
+        MiniPlayerHelper.refreshBackdrop(this)
     }
 
     override fun onPause() {
@@ -115,9 +125,9 @@ class ArtistProfileActivity : AppCompatActivity() {
     private var artistSearch: ArtistSearch? = null
 
     fun showData() {
-        if (intent.extras == null) return
-        Log.i(TAG, "showData: " + intent.extras)
-        val artist = intent.extras!!.getString("data", "null")
+        val extras = intent.extras ?: return
+        Log.i(TAG, "showData: $extras")
+        val artist = extras.getString("data", "null") ?: return
         val apiManager = ApiManager(this)
         val responseListener: RequestNetwork.RequestListener =
             object : RequestNetwork.RequestListener {
@@ -147,7 +157,7 @@ class ArtistProfileActivity : AppCompatActivity() {
                 override fun onErrorResponse(tag: String?, message: String?) {
                     if (isFinishing || isDestroyed || binding == null) return
                     Log.i(TAG, "onErrorResponse: $message")
-                    if (artistId != "9999") {
+                    if (artistId.isNotBlank() && artistId != "9999") {
                         val offlineData = sharedPreferenceManager.getArtistData(artistId)
                         if (offlineData != null) {
                             artistSearch = offlineData
@@ -178,19 +188,21 @@ class ArtistProfileActivity : AppCompatActivity() {
             }
         }
 
+        val b = binding ?: return
         val rawInitialImg = artistItem.image ?: ""
         val initialImgUrl = if (rawInitialImg.contains("50x50")) rawInitialImg.replace("50x50", "500x500") else rawInitialImg
         val isInitialInvalid = initialImgUrl.isBlank() || initialImgUrl == "<shimmer>" || initialImgUrl.contains("default") || initialImgUrl.contains("artist-default")
         if (!isInitialInvalid) {
-            Glide.with(binding!!.artistImg.context).load(initialImgUrl.toUri())
+            Glide.with(b.artistImg.context).load(initialImgUrl.toUri())
                 .placeholder(R.drawable.headphone)
-                .error(R.drawable.headphone).into(binding!!.artistImg)
+                .error(R.drawable.headphone).into(b.artistImg)
         } else {
-            binding!!.artistImg.setImageResource(R.drawable.headphone)
+            b.artistImg.setImageResource(R.drawable.headphone)
         }
-        binding!!.artistName.text = artistItem.title()
-        binding!!.collapsingToolbarLayout.title = artistItem.title()
+        b.artistName.text = artistItem.title()
+        b.collapsingToolbarLayout.title = artistItem.title()
 
+        if (artistId.isBlank()) return
         apiManager.retrieveArtistById(artistId, responseListener)
     }
 
@@ -198,8 +210,9 @@ class ArtistProfileActivity : AppCompatActivity() {
         val b = binding
         if (isFinishing || isDestroyed || b == null) return
         Log.i(TAG, "display: $artistSearch")
-        if (artistSearch?.success == true && artistSearch?.data != null) {
-            val data = artistSearch!!.data!!
+        val search = artistSearch
+        val data = search?.data
+        if (search?.success == true && data != null) {
             val rawImg = if (!data.image.isNullOrEmpty()) data.image[data.image.size - 1]?.url ?: "" else ""
             val imgUrl = if (rawImg.contains("50x50")) rawImg.replace("50x50", "500x500") else rawImg
             val isInvalid = imgUrl.isBlank() || imgUrl == "<shimmer>" || imgUrl.contains("default") || imgUrl.contains("artist-default")
@@ -231,6 +244,7 @@ class ArtistProfileActivity : AppCompatActivity() {
     }
 
     fun showShimmerData() {
+        val b = binding ?: return
         val shimmerData: MutableList<Song?> = shimmerData
         val shimmerDataAlbum: MutableList<AlbumsSearch.Data.Results?> = ArrayList()
         for (i in 0..10) {
@@ -241,23 +255,25 @@ class ArtistProfileActivity : AppCompatActivity() {
             )
         }
 
-        binding!!.topSongsRecyclerview.setAdapter(ActivityArtistProfileTopSongsAdapter(shimmerData))
-        binding!!.topAlbumsRecyclerview.setAdapter(
+        b.topSongsRecyclerview.setAdapter(ActivityArtistProfileTopSongsAdapter(shimmerData))
+        b.topAlbumsRecyclerview.setAdapter(
             ActivityArtistProfileTopAlbumsAdapter(
                 shimmerDataAlbum
             )
         )
-        binding!!.topSinglesRecyclerview.setAdapter(
+        b.topSinglesRecyclerview.setAdapter(
             ActivityArtistProfileTopAlbumsAdapter(
                 shimmerDataAlbum
             )
         )
 
-        val offlineData: ArtistSearch? =
-            SharedPreferenceManager.getInstance(this).getArtistData(artistId)
-        if (offlineData != null) {
-            artistSearch = offlineData
-            display()
+        if (artistId.isNotBlank() && artistId != "9999") {
+            val offlineData: ArtistSearch? =
+                SharedPreferenceManager.getInstance(this).getArtistData(artistId)
+            if (offlineData != null) {
+                artistSearch = offlineData
+                display()
+            }
         }
     }
 

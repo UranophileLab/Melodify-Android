@@ -32,6 +32,36 @@ You can also download the latest APK directly from [GitHub Releases](https://git
 
 ---
 
+## Screenshots
+
+### Dark Mode
+
+<p align="center">
+  <img src="screenshots/home_dark.png" alt="Home (Dark Mode)" width="240" />
+  <img src="screenshots/player_dark.png" alt="Now Playing (Dark Mode)" width="240" />
+  <img src="screenshots/playlist_dark.png" alt="Playlist (Dark Mode)" width="240" />
+</p>
+<p align="center">
+  <img src="screenshots/radio_dark.png" alt="Radio (Dark Mode)" width="240" />
+  <img src="screenshots/search_dark.png" alt="Search (Dark Mode)" width="240" />
+  <img src="screenshots/library_dark.png" alt="Library (Dark Mode)" width="240" />
+</p>
+
+### Light Mode
+
+<p align="center">
+  <img src="screenshots/home.png" alt="Home" width="240" />
+  <img src="screenshots/player.png" alt="Now Playing" width="240" />
+  <img src="screenshots/playlist.png" alt="Playlist" width="240" />
+</p>
+<p align="center">
+  <img src="screenshots/radio.png" alt="Radio" width="240" />
+  <img src="screenshots/search.png" alt="Search" width="240" />
+  <img src="screenshots/library.png" alt="Library" width="240" />
+</p>
+
+---
+
 ## Highlights
 
 - **100% Ad-Free & Privacy-First**: Zero ads, no account registration required, no telemetry, and zero user data tracking.
@@ -111,10 +141,6 @@ You can also download the latest APK directly from [GitHub Releases](https://git
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-<img width="720" height="1600" alt="image" src="https://github.com/user-attachments/assets/f6259b19-91a5-49a5-bcb1-30ee441599c4" />
-<img width="720" height="1600" alt="image" src="https://github.com/user-attachments/assets/bb7a9158-e1fb-4e39-9584-2b25b685b1da" />
-<img width="720" height="1600" alt="image" src="https://github.com/user-attachments/assets/5fa0d31c-0968-4338-b56f-789cb73d7325" />
-<img width="720" height="1600" alt="image" src="https://github.com/user-attachments/assets/b0f408e8-b64a-4207-a184-0a417901992b" />
 
 
 

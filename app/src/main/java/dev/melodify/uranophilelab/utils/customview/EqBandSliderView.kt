@@ -51,7 +51,7 @@ class EqBandSliderView @JvmOverloads constructor(
     }
 
     private val activeTrackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#F43F5E")
+        color = Color.parseColor("#FA2D48")
         style = Paint.Style.FILL
     }
 
@@ -186,7 +186,7 @@ class EqBandSliderView @JvmOverloads constructor(
 
         // Thumb styling: neutral gray at 0 dB, accent red when changed or dragging
         thumbPaint.color = if ((isChanged || isDragging) && isEnabled) {
-            Color.parseColor("#F43F5E")
+            Color.parseColor("#FA2D48")
         } else {
             Color.parseColor("#757575")
         }

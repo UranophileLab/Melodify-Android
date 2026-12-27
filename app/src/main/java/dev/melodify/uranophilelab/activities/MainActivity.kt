@@ -90,8 +90,10 @@ class MainActivity : AppCompatActivity() {
             isFetchingHomeData = false
             binding?.refreshLayout?.isRefreshing = false
             binding?.bottomNavBar?.postDelayed({
-                binding?.bottomNavBar?.refreshBackdrop()
-                MiniPlayerHelper.refreshBackdrop(this)
+                if (!isFinishing && !isDestroyed && binding != null) {
+                    binding?.bottomNavBar?.refreshBackdrop()
+                    MiniPlayerHelper.refreshBackdrop(this)
+                }
             }, 350L)
         }
     }
@@ -400,6 +402,10 @@ class MainActivity : AppCompatActivity() {
         fun fetchCategoryReleases(languages: String, fallbackQuery: String, targetList: MutableList<AlbumItem>) {
             apiManager.fetchNewReleases(languages, 40, fallbackQuery, object : RequestNetwork.RequestListener {
                 override fun onResponse(tag: String?, response: String?, responseHeaders: HashMap<String?, Any?>?) {
+                    if (isFinishing || isDestroyed || binding == null) {
+                        onHomeRequestFinished()
+                        return
+                    }
                     try {
                         val songSearch = Gson().fromJson(response, SongSearch::class.java)
                         if (songSearch?.success == true) {
@@ -438,6 +444,10 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 override fun onErrorResponse(tag: String?, message: String?) {
+                    if (isFinishing || isDestroyed || binding == null) {
+                        onHomeRequestFinished()
+                        return
+                    }
                     if (allNewReleases.isEmpty()) showOfflineData("newReleases")
                     onHomeRequestFinished()
                 }
@@ -450,7 +460,7 @@ class MainActivity : AppCompatActivity() {
 
         RecommendationManager.getPopularSongs(this, limit = 20) { _, items ->
             val currentBinding = binding
-            if (currentBinding == null) {
+            if (isFinishing || isDestroyed || currentBinding == null) {
                 onHomeRequestFinished()
                 return@getPopularSongs
             }
@@ -477,7 +487,7 @@ class MainActivity : AppCompatActivity() {
                 responseHeaders: HashMap<String?, Any?>?
             ) {
                 val currentBinding = binding
-                if (currentBinding == null) {
+                if (isFinishing || isDestroyed || currentBinding == null) {
                     onHomeRequestFinished()
                     return
                 }
@@ -486,6 +496,7 @@ class MainActivity : AppCompatActivity() {
                     Log.i(TAG, "onResponse: $response")
                     if (artistSearch?.success == true) {
                         val resultsList = artistSearch.data?.results ?: emptyList()
+                        artists.clear()
                         for (results in resultsList) {
                             if (results == null) continue
                             artists.add(results)
@@ -506,6 +517,10 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onErrorResponse(tag: String?, message: String?) {
+                if (isFinishing || isDestroyed || binding == null) {
+                    onHomeRequestFinished()
+                    return
+                }
                 showOfflineData("artists")
                 onHomeRequestFinished()
             }
@@ -527,6 +542,7 @@ class MainActivity : AppCompatActivity() {
                     Log.i(TAG, "onResponse: $response")
                     if (albumsSearch?.success == true) {
                         val resultsList = albumsSearch.data?.results ?: emptyList()
+                        albums.clear()
                         for (results in resultsList) {
                             if (results == null) continue
                             val imageList = results.image
@@ -701,6 +717,7 @@ class MainActivity : AppCompatActivity() {
                 response: String?,
                 responseHeaders: HashMap<String?, Any?>?
             ) {
+                if (isFinishing || isDestroyed) return
                 val activeBinding = binding ?: return
                 try {
                     val songSearch = Gson().fromJson(response, SongSearch::class.java)
@@ -743,6 +760,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onErrorResponse(tag: String?, message: String?) {
                 Log.w(TAG, "loadHomeCategory failed for '${category.title}': $message")
+                if (isFinishing || isDestroyed) return
                 val activeBinding = binding ?: return
                 if (activeCategoryId == category.id) {
                     activeBinding.categoriesRecyclerView?.adapter = ActivityMainPopularSongs(previousCached.orEmpty().toMutableList())
@@ -967,6 +985,9 @@ class MainActivity : AppCompatActivity() {
                 }
                 R.id.nav_favorites -> {
                     startActivity(Intent(this, FavoritesActivity::class.java))
+                }
+                R.id.nav_radio -> {
+                    startActivity(Intent(this, RadioActivity::class.java))
                 }
                 R.id.nav_search -> {
                     startActivity(Intent(this, SearchActivity::class.java))

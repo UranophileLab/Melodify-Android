@@ -169,7 +169,7 @@
                                 android:fontFamily="@font/avenir_next_bold"
                                 android:includeFontPadding="false"
                                 android:letterSpacing="-0.015"
-                                android:text="For You"
+                                android:text="Top Picks For You"
                                 android:textColor="@color/text_light"
                                 android:textSize="@dimen/_17ssp" />
 

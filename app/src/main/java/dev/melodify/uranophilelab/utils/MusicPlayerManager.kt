@@ -89,6 +89,14 @@ object MusicPlayerManager {
     var TEXT_ON_IMAGE_COLOR: Int = IMAGE_BG_COLOR xor 0x00FFFFFF
     var TEXT_ON_IMAGE_COLOR1: Int = IMAGE_BG_COLOR xor 0x00FFFFFF
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val notificationRefreshRunnable = Runnable {
+        showNotification()
+        updateWidget()
+    }
+    @Volatile
+    private var playRequestGeneration: Long = 0L
+
     var appContext: Context? = null
     private var simpleCache: SimpleCache? = null
     private var sharedPreferenceManager: SharedPreferenceManager? = null
@@ -97,36 +105,39 @@ object MusicPlayerManager {
     @OptIn(UnstableApi::class)
     fun init(context: Context) {
         if (appContext != null) return
-        appContext = context.applicationContext
-        sharedPreferenceManager = SharedPreferenceManager.getInstance(appContext!!)
+        val ctx = context.applicationContext
+        appContext = ctx
+        sharedPreferenceManager = SharedPreferenceManager.getInstance(ctx)
         val savedStreamQuality = sharedPreferenceManager?.getStreamQuality()
         TRACK_QUALITY = if (!savedStreamQuality.isNullOrBlank() && savedStreamQuality != "auto") {
             savedStreamQuality
         } else {
             sharedPreferenceManager?.trackQuality?.takeIf { it.isNotBlank() } ?: "320kbps"
         }
-        EqualizerManager.init(appContext!!)
+        EqualizerManager.init(ctx)
 
-        try {
-            val cacheDir = File(appContext!!.cacheDir, "audio_cache")
+        val localCache = try {
+            val cacheDir = File(ctx.cacheDir, "audio_cache")
             if (!cacheDir.exists()) cacheDir.mkdirs()
-            val databaseProvider = ExoDatabaseProvider(appContext!!)
+            val databaseProvider = ExoDatabaseProvider(ctx)
             val cacheSize = (100 * 1024 * 1024).toLong() // 100 MB
             val cacheEvictor = LeastRecentlyUsedCacheEvictor(cacheSize)
-            simpleCache = SimpleCache(cacheDir, cacheEvictor, databaseProvider)
+            SimpleCache(cacheDir, cacheEvictor, databaseProvider)
         } catch (e: Exception) {
             Log.e(TAG, "Error creating SimpleCache", e)
+            null
         }
+        simpleCache = localCache
 
         val httpDataSourceFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent(Util.getUserAgent(appContext!!, "AudioCachingApp"))
+            .setUserAgent(Util.getUserAgent(ctx, "AudioCachingApp"))
             .setConnectTimeoutMs(15000)
             .setReadTimeoutMs(15000)
             .setAllowCrossProtocolRedirects(true)
 
-        val mediaSourceFactory = if (simpleCache != null) {
+        val mediaSourceFactory = if (localCache != null) {
             val cacheDataSourceFactory = CacheDataSource.Factory()
-                .setCache(simpleCache!!)
+                .setCache(localCache)
                 .setUpstreamDataSourceFactory(httpDataSourceFactory)
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
             DefaultMediaSourceFactory(cacheDataSourceFactory)
@@ -134,7 +145,7 @@ object MusicPlayerManager {
             DefaultMediaSourceFactory(httpDataSourceFactory)
         }
 
-        player = ExoPlayer.Builder(appContext!!)
+        player = ExoPlayer.Builder(ctx)
             .setMediaSourceFactory(mediaSourceFactory)
             .setHandleAudioBecomingNoisy(true)
             .setAudioAttributes(
@@ -208,15 +219,15 @@ object MusicPlayerManager {
 
             override fun onPlayerError(error: PlaybackException) {
                 Log.e(TAG, "Player error: ${error.message}", error)
-                appContext?.let { ctx ->
-                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        android.widget.Toast.makeText(ctx, "Playback error: ${error.localizedMessage ?: "Unable to play track"}", android.widget.Toast.LENGTH_SHORT).show()
+                appContext?.let { errCtx ->
+                    mainHandler.post {
+                        android.widget.Toast.makeText(errCtx, "Playback error: ${error.localizedMessage ?: "Unable to play track"}", android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
             }
         })
 
-        mediaSession = MediaSessionCompat(appContext!!, TAG).apply {
+        mediaSession = MediaSessionCompat(ctx, TAG).apply {
             setFlags(MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS or MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS)
             setCallback(object : MediaSessionCompat.Callback() {
                 override fun onPlay() { player?.play(); showNotification() }
@@ -421,7 +432,14 @@ object MusicPlayerManager {
                 manager?.notify(1, notification)
             }
         } else {
-            try { musicService?.stopForeground(false) } catch (e: Exception) {}
+            try {
+                musicService?.let { svc ->
+                    androidx.core.app.ServiceCompat.stopForeground(
+                        svc,
+                        androidx.core.app.ServiceCompat.STOP_FOREGROUND_DETACH
+                    )
+                }
+            } catch (_: Exception) {}
             val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             manager?.notify(1, notification)
         }
@@ -433,14 +451,12 @@ object MusicPlayerManager {
         else if (p.playbackState == Player.STATE_IDLE) prepareMediaPlayer()
         else p.play()
 
-        Handler(Looper.getMainLooper()).postDelayed({ 
-            showNotification() 
-            updateWidget()
-        }, 100)
+        mainHandler.removeCallbacks(notificationRefreshRunnable)
+        mainHandler.postDelayed(notificationRefreshRunnable, 100)
     }
 
     fun resolveStreamAndPlay(song: SongResponse.Song, context: Context, onResolved: (() -> Unit)? = null) {
-        val downloadedFile = TrackDownloader.getDownloadedFile(song.name())
+        val downloadedFile = TrackDownloader.getDownloadedFile(song.name(), song.id)
         if (downloadedFile != null && downloadedFile.exists()) {
             SONG_URL = android.net.Uri.fromFile(downloadedFile).toString()
             prepareMediaPlayer(isDownloaded = true)
@@ -652,8 +668,10 @@ object MusicPlayerManager {
     fun playTrack() {
         val ctx = appContext ?: return
         val id = MUSIC_ID ?: return
+        val requestGen = ++playRequestGeneration
         ApiManager(ctx).retrieveSongById(id, null, object : RequestNetwork.RequestListener {
             override fun onResponse(tag: String?, response: String?, responseHeaders: HashMap<String?, Any?>?) {
+                if (requestGen != playRequestGeneration || MUSIC_ID != id) return
                 if (response.isNullOrEmpty()) return
                 val songResponse = try {
                     Gson().fromJson(response, SongResponse::class.java)
@@ -663,7 +681,7 @@ object MusicPlayerManager {
                 } ?: return
                 if (songResponse.success && !songResponse.data.isNullOrEmpty()) {
                     CURRENT_TRACK = songResponse
-                    val firstSong = songResponse.data?.firstOrNull() ?: return
+                    val firstSong = songResponse.data.firstOrNull() ?: return
                     MUSIC_TITLE = firstSong.name()
                     val artistName = firstSong.artists?.primary?.filterNotNull()?.firstOrNull()?.name() ?: ""
                     MUSIC_DESCRIPTION = if (artistName.isNotBlank()) {
@@ -674,7 +692,7 @@ object MusicPlayerManager {
                             firstSong.copyright?.takeIf { it.isNotBlank() }
                         ).joinToString(" | ")
                     }
-                    firstSong.image?.lastOrNull()?.url?.let { IMAGE_URL = it }
+                    IMAGE_URL = firstSong.image?.lastOrNull()?.url ?: ""
                     setMusicDetails(IMAGE_URL, MUSIC_TITLE, MUSIC_DESCRIPTION, MUSIC_ID)
                     ListeningEventTracker.updateCurrentSongMetadata(firstSong)
                     RecommendationManager.recordSongMetadata(firstSong)
@@ -732,13 +750,15 @@ object MusicPlayerManager {
         if (isFetchingAutoplay) return
         val ctx = appContext ?: return
         val currentSong = CURRENT_TRACK?.data?.firstOrNull()
+        val requestMusicId = MUSIC_ID
+        val requestGen = playRequestGeneration
 
         isFetchingAutoplay = true
-        Log.i(TAG, "Autoplay: Requesting recommendations matching tone/vibe for seed: ${MUSIC_TITLE} (ID: ${MUSIC_ID})")
+        Log.i(TAG, "Autoplay: Requesting recommendations matching tone/vibe for seed: $MUSIC_TITLE (ID: $requestMusicId)")
 
         val processRecommendedSongs: (List<SongResponse.Song>) -> Unit = { recommendedSongs ->
             isFetchingAutoplay = false
-            val existingQueue = trackQueue ?: mutableListOf()
+            val existingQueue = ArrayList(trackQueue ?: emptyList())
 
             val newTrackIds = recommendedSongs
                 .mapNotNull { it.id }
@@ -749,12 +769,15 @@ object MusicPlayerManager {
                 existingQueue.addAll(newTrackIds)
                 trackQueue = existingQueue
 
-                track_position++
-                val queue = trackQueue
-                if (queue != null && track_position in 0 until queue.size) {
-                    MUSIC_ID = queue[track_position]
-                    playTrack()
-                    showNotification()
+                if (requestGen == playRequestGeneration && MUSIC_ID == requestMusicId) {
+                    track_position++
+                    if (track_position in existingQueue.indices) {
+                        MUSIC_ID = existingQueue[track_position]
+                        playTrack()
+                        showNotification()
+                        updateWidget()
+                    }
+                } else {
                     updateWidget()
                 }
             } else {
@@ -770,8 +793,8 @@ object MusicPlayerManager {
                     fallbackAutoplaySearch(ctx, processRecommendedSongs)
                 }
             }
-        } else if (!MUSIC_ID.isNullOrEmpty()) {
-            ApiManager(ctx).retrieveSongSuggestions(MUSIC_ID!!, 30, object : RequestNetwork.RequestListener {
+        } else if (!requestMusicId.isNullOrEmpty()) {
+            ApiManager(ctx).retrieveSongSuggestions(requestMusicId, 30, object : RequestNetwork.RequestListener {
                 override fun onResponse(
                     tag: String?,
                     response: String?,
@@ -806,12 +829,13 @@ object MusicPlayerManager {
         val currentSong = CURRENT_TRACK?.data?.firstOrNull()
         val primaryArtist = currentSong?.artists?.primary?.filterNotNull()?.firstOrNull()?.name()
         val language = currentSong?.language ?: ""
+        val currentTitle = MUSIC_TITLE
 
         val queryStr: String = when {
             !primaryArtist.isNullOrBlank() && language.isNotBlank() -> "$primaryArtist $language"
             !primaryArtist.isNullOrBlank() -> primaryArtist
-            !MUSIC_TITLE.isNullOrBlank() && language.isNotBlank() -> "${MUSIC_TITLE!!} $language"
-            !MUSIC_TITLE.isNullOrBlank() -> MUSIC_TITLE!!
+            !currentTitle.isNullOrBlank() && language.isNotBlank() -> "$currentTitle $language"
+            !currentTitle.isNullOrBlank() -> currentTitle
             else -> "popular"
         }
 
@@ -946,10 +970,16 @@ object MusicPlayerManager {
 
     fun release() {
         try {
+            playRequestGeneration++
+            mainHandler.removeCallbacksAndMessages(null)
+            EqualizerManager.releaseAudioSession()
             notificationTarget?.let { target ->
                 appContext?.let { ctx -> Glide.with(ctx).clear(target) }
             }
             notificationTarget = null
+            latestNotification = null
+            CURRENT_TRACK = null
+            sharedPreferenceManager = null
             mediaSession?.isActive = false
             mediaSession?.release()
             mediaSession = null

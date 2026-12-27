@@ -3,12 +3,12 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/category_card_root"
     android:layout_width="match_parent"
-    android:layout_height="@dimen/_68sdp"
-    android:layout_margin="@dimen/_4sdp"
+    android:layout_height="@dimen/_84sdp"
+    android:layout_margin="@dimen/_5sdp"
     android:clickable="true"
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
-    app:cardCornerRadius="@dimen/_12sdp"
+    app:cardCornerRadius="10dp"
     app:cardElevation="0dp"
     app:strokeWidth="0dp">
 

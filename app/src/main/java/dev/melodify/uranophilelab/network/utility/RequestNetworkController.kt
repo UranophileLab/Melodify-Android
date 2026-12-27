@@ -19,17 +19,30 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 class RequestNetworkController {
+    @Volatile
     protected var client: OkHttpClient? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private fun getOkHttpClient(): OkHttpClient {
-        if (client == null) {
-            client = OkHttpClient.Builder()
+        client?.let { return it }
+        return synchronized(this) {
+            client ?: OkHttpClient.Builder()
                 .connectTimeout(SOCKET_TIMEOUT.toLong(), TimeUnit.MILLISECONDS)
                 .readTimeout(READ_TIMEOUT.toLong(), TimeUnit.MILLISECONDS)
                 .writeTimeout(READ_TIMEOUT.toLong(), TimeUnit.MILLISECONDS)
                 .build()
+                .also { client = it }
         }
-        return client!!
+    }
+
+    fun cancelByTag(tag: Any) {
+        val okClient = client ?: return
+        for (call in okClient.dispatcher.queuedCalls()) {
+            if (call.request().tag() == tag) call.cancel()
+        }
+        for (call in okClient.dispatcher.runningCalls()) {
+            if (call.request().tag() == tag) call.cancel()
+        }
     }
 
     fun execute(
@@ -94,25 +107,32 @@ class RequestNetworkController {
                     reqBuilder.url(url).headers(headerBuilder.build()).method(method, reqBody)
                 }
             } else {
-                val reqBody = RequestBody.create(
-                    "application/json".toMediaTypeOrNull(),
-                    Gson().toJson(requestNetwork.params)
-                )
-
                 if (method == GET) {
                     reqBuilder.url(url).headers(headerBuilder.build()).get()
                 } else {
+                    val reqBody = RequestBody.create(
+                        "application/json".toMediaTypeOrNull(),
+                        Gson().toJson(requestNetwork.params)
+                    )
                     reqBuilder.url(url).headers(headerBuilder.build()).method(method, reqBody)
                 }
             }
 
+            if (!tag.isNullOrEmpty()) {
+                reqBuilder.tag(tag)
+            }
             val req = reqBuilder.build()
 
             getOkHttpClient().newCall(req).enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
-                    Handler(Looper.getMainLooper()).post(Runnable {
-                        requestListener.onErrorResponse(tag, e.message)
-                    })
+                    if (call.isCanceled()) return
+                    mainHandler.post {
+                        try {
+                            requestListener.onErrorResponse(tag, e.message)
+                        } catch (err: Exception) {
+                            Log.e("RequestNetwork", "Error delivering failure callback", err)
+                        }
+                    }
                 }
 
                 @Throws(IOException::class)
@@ -126,7 +146,7 @@ class RequestNetworkController {
                         }
 
                         if (!res.isSuccessful) {
-                            Handler(Looper.getMainLooper()).post {
+                            mainHandler.post {
                                 try {
                                     requestListener.onErrorResponse(
                                         tag,
@@ -149,7 +169,7 @@ class RequestNetworkController {
                             Log.e("RequestNetwork", "Error reading response headers", e)
                         }
 
-                        Handler(Looper.getMainLooper()).post {
+                        mainHandler.post {
                             try {
                                 requestListener.onResponse(tag, responseBody, headerMap)
                             } catch (e: Exception) {
@@ -160,7 +180,13 @@ class RequestNetworkController {
                 }
             })
         } catch (e: Exception) {
-            requestListener.onErrorResponse(tag, e.message)
+            mainHandler.post {
+                try {
+                    requestListener.onErrorResponse(tag, e.message)
+                } catch (err: Exception) {
+                    Log.e("RequestNetwork", "Error delivering sync failure callback", err)
+                }
+            }
         }
     }
 
@@ -176,15 +202,15 @@ class RequestNetworkController {
         private const val SOCKET_TIMEOUT = 15000
         private const val READ_TIMEOUT = 25000
 
+        @Volatile
         private var mInstance: RequestNetworkController? = null
 
-        @get:Synchronized
         val instance: RequestNetworkController
             get() {
-                if (mInstance == null) {
-                    mInstance = RequestNetworkController()
+                mInstance?.let { return it }
+                return synchronized(this) {
+                    mInstance ?: RequestNetworkController().also { mInstance = it }
                 }
-                return mInstance!!
             }
     }
 }

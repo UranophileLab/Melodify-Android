@@ -46,11 +46,11 @@ class MaterialCustomSwitch : LinearLayout {
         textHeadView = findViewById(R.id.text_head)
         textDescView = findViewById(R.id.text_desc)
         materialSwitch = findViewById(R.id.materialSwitch)
-        findViewById<View>(R.id.root).setOnClickListener { _: View? -> materialSwitch!!.toggle() }
+        findViewById<View>(R.id.root)?.setOnClickListener { _: View? -> materialSwitch?.toggle() }
 
-        materialSwitch!!.setOnCheckedChangeListener { _: CompoundButton?, isChecked: Boolean ->
-            textDescView!!.text = if (isChecked) textOn else textOff
-            if (onCheckChangedListener != null) onCheckChangedListener!!.onCheckChanged(isChecked)
+        materialSwitch?.setOnCheckedChangeListener { _: CompoundButton?, isChecked: Boolean ->
+            textDescView?.text = if (isChecked) textOn else textOff
+            onCheckChangedListener?.onCheckChanged(isChecked)
         }
 
         if (attrs == null) return
@@ -61,9 +61,9 @@ class MaterialCustomSwitch : LinearLayout {
             textOff = a.getString(R.styleable.MaterialCustomSwitch_textOff)
             checked = a.getBoolean(R.styleable.MaterialCustomSwitch_checked, false)
 
-            textHeadView!!.text = textHead
-            textDescView!!.text = (if (checked) textOn else textOff)
-            materialSwitch!!.setChecked(checked)
+            textHeadView?.text = textHead
+            textDescView?.text = (if (checked) textOn else textOff)
+            materialSwitch?.setChecked(checked)
         } finally {
             a.recycle()
         }
@@ -74,7 +74,7 @@ class MaterialCustomSwitch : LinearLayout {
     }
 
     fun setChecked(checked: Boolean) {
-        materialSwitch!!.setChecked(checked)
+        materialSwitch?.setChecked(checked)
     }
 
     interface OnCheckChangeListener {

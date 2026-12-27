@@ -27,6 +27,8 @@ class FavoritesActivity : AppCompatActivity() {
 
         BaseApplicationClass.updateTheme(this)
         MiniPlayerHelper.initMiniPlayer(this)
+        MiniPlayerHelper.attachBackdropView(this, binding.recyclerView)
+        binding.recyclerView.postDelayed({ MiniPlayerHelper.refreshBackdrop(this) }, 350L)
 
         binding.recyclerView.layoutManager = LinearLayoutManager(this)
         binding.recyclerView.attachSnapHelper()
@@ -41,6 +43,7 @@ class FavoritesActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         MiniPlayerHelper.onActivityResume(this)
+        MiniPlayerHelper.refreshBackdrop(this)
         loadFavoritesData()
     }
 

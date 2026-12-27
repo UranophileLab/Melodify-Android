@@ -62,6 +62,9 @@
             android:name=".activities.FavoritesActivity"
             android:exported="false" />
         <activity
+            android:name=".activities.RadioActivity"
+            android:exported="false" />
+        <activity
             android:name=".activities.HistoryActivity"
             android:exported="false" />
         <activity

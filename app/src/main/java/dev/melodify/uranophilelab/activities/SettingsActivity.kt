@@ -45,56 +45,74 @@ class SettingsActivity : AppCompatActivity() {
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivitySettingsBinding.inflate(layoutInflater)
-        setContentView(binding!!.getRoot())
+        val b = ActivitySettingsBinding.inflate(layoutInflater)
+        binding = b
+        setContentView(b.getRoot())
         MiniPlayerHelper.initMiniPlayer(this)
+        val settingsScroll = b.settingsScrollView
+        val settingsContent = b.settingsContentContainer
+        if (settingsScroll != null && settingsContent != null) {
+            MiniPlayerHelper.attachBackdropView(this, settingsScroll, settingsContent)
+            settingsContent.postDelayed({
+                if (!isFinishing && !isDestroyed) MiniPlayerHelper.refreshBackdrop(this)
+            }, 350L)
+        }
         val settingsSharedPrefManager = SettingsSharedPrefManager(this)
         val sharedPreferenceManager: SharedPreferenceManager =
             SharedPreferenceManager.getInstance(this)
 
-        binding!!.downloadOverCellular.setOnCheckChangeListener(object : OnCheckChangeListener {
+        b.downloadOverCellular.setOnCheckChangeListener(object : OnCheckChangeListener {
             override fun onCheckChanged(isChecked: Boolean) {
                 settingsSharedPrefManager.downloadOverCellular = isChecked
             }
         })
-        binding!!.highQualityTrack.setOnCheckChangeListener(object : OnCheckChangeListener {
+        b.highQualityTrack.setOnCheckChangeListener(object : OnCheckChangeListener {
             override fun onCheckChanged(isChecked: Boolean) {
                 settingsSharedPrefManager.highQualityTrack = isChecked
             }
         })
-        binding!!.storeInCache.setOnCheckChangeListener(object : OnCheckChangeListener {
+        b.storeInCache.setOnCheckChangeListener(object : OnCheckChangeListener {
             override fun onCheckChanged(isChecked: Boolean) {
                 settingsSharedPrefManager.storeInCache = isChecked
             }
         })
-        binding!!.playInBackground?.setOnCheckChangeListener(object : OnCheckChangeListener {
+        b.playInBackground?.setOnCheckChangeListener(object : OnCheckChangeListener {
             override fun onCheckChanged(isChecked: Boolean) {
                 settingsSharedPrefManager.playInBackground = isChecked
             }
         })
 
-        binding!!.downloadOverCellular.setChecked(settingsSharedPrefManager.downloadOverCellular)
-        binding!!.highQualityTrack.setChecked(settingsSharedPrefManager.highQualityTrack)
-        binding!!.storeInCache.setChecked(settingsSharedPrefManager.storeInCache)
-        binding!!.playInBackground?.setChecked(settingsSharedPrefManager.playInBackground)
+        b.downloadOverCellular.setChecked(settingsSharedPrefManager.downloadOverCellular)
+        b.highQualityTrack.setChecked(settingsSharedPrefManager.highQualityTrack)
+        b.storeInCache.setChecked(settingsSharedPrefManager.storeInCache)
+        b.playInBackground?.setChecked(settingsSharedPrefManager.playInBackground)
 
         // Native M4A download format only
-        binding!!.downloadFormatChipGroup?.check(R.id.format_m4a)
+        b.downloadFormatChipGroup?.check(R.id.format_m4a)
         settingsSharedPrefManager.downloadFormat = TrackDownloader.DownloadFormat.M4A.extension
 
-        binding!!.themeChipGroup.setOnCheckedChangeListener { _: RadioGroup?, checkedId: Int ->
+        b.themeChipGroup.check(
+            when (settingsSharedPrefManager.theme) {
+                "light" -> R.id.light
+                "system" -> R.id.system
+                else -> R.id.dark
+            }
+        )
+        b.themeChipGroup.setOnCheckedChangeListener { _: RadioGroup?, checkedId: Int ->
             settingsSharedPrefManager.theme =
                 if (checkedId == R.id.dark) "dark" else if (checkedId == R.id.light) "light" else "system"
             BaseApplicationClass.updateTheme()
         }
 
-        binding!!.clearCache.setOnClickListener {
+        b.clearCache.setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("Clear Cache")
                 .setMessage("Are you sure you want to clear the cache?")
                 .setPositiveButton("Yes") { _: DialogInterface?, _: Int ->
                     sharedPreferenceManager.clearApiCache(this@SettingsActivity) {
-                        Toast.makeText(this@SettingsActivity, "Cache cleared", Toast.LENGTH_SHORT).show()
+                        if (!isFinishing && !isDestroyed) {
+                            Toast.makeText(this@SettingsActivity, "Cache cleared", Toast.LENGTH_SHORT).show()
+                        }
                     }
                     MusicPlayerManager.clearAudioCache()
                 }
@@ -222,8 +240,6 @@ class SettingsActivity : AppCompatActivity() {
         binding?.equalizerSetting?.setOnClickListener {
             dev.melodify.uranophilelab.dialogs.EqualizerBottomSheetDialog(this).show()
         }
-
-        binding!!.themeChipGroup.check(if (settingsSharedPrefManager.theme == "light") R.id.light else if (settingsSharedPrefManager.theme == "system") R.id.system else R.id.dark)
     }
 
     private fun showCustomSleepTimerDialog() {
@@ -260,6 +276,7 @@ class SettingsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         MiniPlayerHelper.onActivityResume(this)
+        MiniPlayerHelper.refreshBackdrop(this)
         SleepTimerManager.addListener(sleepTimerListener)
         updateSleepTimerUI()
     }

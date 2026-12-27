@@ -26,8 +26,10 @@ object TasteProfileStore {
     private var cachedProfile: TasteProfile? = null
     private var savePending = false
 
+    private val persistExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     private val flushRunnable = Runnable {
-        persistNow()
+        persistExecutor.execute { persistNow() }
     }
 
     private fun resolvePrefs(context: Context? = null): SharedPreferenceManager? {

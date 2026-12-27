@@ -20,7 +20,7 @@ class EqCurveView @JvmOverloads constructor(
 
     private var gains: FloatArray = FloatArray(10)
     private var isSelectedState: Boolean = false
-    private var accentColor: Int = Color.parseColor("#F43F5E")
+    private var accentColor: Int = Color.parseColor("#FA2D48")
 
     var alignToBandCenters: Boolean = false
         set(value) {
@@ -57,7 +57,7 @@ class EqCurveView @JvmOverloads constructor(
     private var cachedShaderHeight: Float = -1f
     private var cachedShaderColor: Int = -1
 
-    fun setGains(newGains: FloatArray, isSelected: Boolean, accentColor: Int = Color.parseColor("#F43F5E")) {
+    fun setGains(newGains: FloatArray, isSelected: Boolean, accentColor: Int = Color.parseColor("#FA2D48")) {
         this.gains = newGains
         this.isSelectedState = isSelected
         this.accentColor = accentColor

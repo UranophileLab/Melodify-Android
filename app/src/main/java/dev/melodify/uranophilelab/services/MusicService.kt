@@ -72,8 +72,20 @@ class MusicService : Service() {
             Log.e("MusicService", "Error starting foreground service", e)
         }
 
-        if (intent == null) return START_STICKY
-        val extras = intent.extras ?: return START_STICKY
+        if (intent == null) {
+            val hasActivePlayback = MusicPlayerManager.player?.isPlaying == true ||
+                !MusicPlayerManager.MUSIC_ID.isNullOrBlank()
+            if (!hasActivePlayback) {
+                androidx.core.app.ServiceCompat.stopForeground(
+                    this,
+                    androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE
+                )
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            return START_STICKY
+        }
+        val extras = intent.extras ?: return START_NOT_STICKY
 
         val actionName = extras.getString("action", "")
         Log.d("MusicService", "onStartCommand called with action: $actionName")

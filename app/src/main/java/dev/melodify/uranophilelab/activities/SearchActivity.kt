@@ -102,9 +102,10 @@ class SearchActivity : AppCompatActivity() {
 
     /** Rebuild history chips from SharedPreferences */
     private fun refreshHistoryPanel() {
+        val currentBinding = binding ?: return
         val history = loadHistory()
-        val chipGroup = binding!!.historyChipGroup
-        val container = binding!!.searchHistoryContainer
+        val chipGroup = currentBinding.historyChipGroup
+        val container = currentBinding.searchHistoryContainer
         chipGroup?.removeAllViews()
         if (history.isEmpty()) {
             container?.visibility = View.GONE
@@ -127,7 +128,7 @@ class SearchActivity : AppCompatActivity() {
             chipGroup?.addView(chip)
         }
         // Only show if the edit field is currently empty and focused
-        val isEmpty = binding!!.edittext.text.isNullOrEmpty()
+        val isEmpty = currentBinding.edittext.text.isNullOrEmpty()
         container?.visibility = if (isEmpty) View.VISIBLE else View.GONE
     }
 
@@ -136,7 +137,7 @@ class SearchActivity : AppCompatActivity() {
     }
 
     private fun hideHistoryPanel() {
-        binding!!.searchHistoryContainer?.visibility = View.GONE
+        binding?.searchHistoryContainer?.visibility = View.GONE
     }
 
     private fun showBrowseCategories() {
@@ -215,6 +216,12 @@ class SearchActivity : AppCompatActivity() {
         binding = ActivitySearchBinding.inflate(layoutInflater)
         setContentView(binding!!.getRoot())
         MiniPlayerHelper.initMiniPlayer(this)
+        val searchScroll = binding?.searchNestedScroll
+        val searchContent = binding?.searchContentContainer
+        if (searchScroll != null && searchContent != null) {
+            MiniPlayerHelper.attachBackdropView(this, searchScroll, searchContent)
+            searchContent.postDelayed({ MiniPlayerHelper.refreshBackdrop(this) }, 350L)
+        }
 
         OverScrollDecoratorHelper.setUpOverScroll(binding!!.hscrollview)
         binding!!.recyclerView.layoutManager = LinearLayoutManager(this)
@@ -229,7 +236,8 @@ class SearchActivity : AppCompatActivity() {
 
         // Show history when field is focused and empty
         binding!!.edittext.setOnFocusChangeListener { _, hasFocus ->
-            if (hasFocus && binding!!.edittext.text.isNullOrEmpty()) {
+            val b = binding ?: return@setOnFocusChangeListener
+            if (hasFocus && b.edittext.text.isNullOrEmpty()) {
                 showHistoryPanel()
             } else if (!hasFocus) {
                 hideHistoryPanel()
@@ -245,7 +253,7 @@ class SearchActivity : AppCompatActivity() {
         binding!!.chipGroup.setOnCheckedStateChangeListener { _: ChipGroup?, checkedIds: MutableList<Int?>? ->
             Log.i("SearchActivity", "checkedIds: $checkedIds")
             if (currentQuery.isBlank()) return@setOnCheckedStateChangeListener
-            val checkedChipId = binding!!.chipGroup.checkedChipId
+            val checkedChipId = binding?.chipGroup?.checkedChipId ?: return@setOnCheckedStateChangeListener
             when (checkedChipId) {
                 R.id.chip_all -> if (globalSearch != null) refreshData() else fetchForCurrentChip(currentQuery, checkedChipId)
                 R.id.chip_song -> if (songSearch != null) refreshData() else fetchForCurrentChip(currentQuery, checkedChipId)
@@ -256,14 +264,16 @@ class SearchActivity : AppCompatActivity() {
         }
 
         binding!!.edittext.setOnEditorActionListener { textView: TextView?, _: Int, _: KeyEvent? ->
-            val q = textView!!.text.toString().trim()
+            val q = textView?.text?.toString()?.trim().orEmpty()
             if (q.isNotEmpty()) {
                 addToHistory(q)
                 showData(q)
             }
             Log.i(TAG, "onCreate: $q")
-            binding!!.edittext.clearFocus()
-            hideKeyboard(binding!!.edittext)
+            binding?.edittext?.let { et ->
+                et.clearFocus()
+                hideKeyboard(et)
+            }
             true
         }
 
@@ -271,17 +281,19 @@ class SearchActivity : AppCompatActivity() {
         binding!!.edittext.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable) {
                 if (suppressTextWatcher) return
+                val b = binding ?: return
                 if (s.toString().isEmpty()) {
-                    binding!!.clearIcon.visibility = View.GONE
+                    b.clearIcon.visibility = View.GONE
                     showHistoryPanel()
                     showBrowseCategories()
                 } else {
-                    binding!!.clearIcon.visibility = View.VISIBLE
+                    b.clearIcon.visibility = View.VISIBLE
                     hideHistoryPanel()
                 }
 
                 searchRunnable?.let { searchHandler.removeCallbacks(it) }
-                searchRunnable = Runnable {
+                val runnable = Runnable {
+                    if (isFinishing || isDestroyed || binding == null) return@Runnable
                     val query = s.toString().trim()
                     if (query.isNotEmpty()) {
                         showData(query)
@@ -291,7 +303,8 @@ class SearchActivity : AppCompatActivity() {
                         showBrowseCategories()
                     }
                 }
-                searchHandler.postDelayed(searchRunnable!!, 300)
+                searchRunnable = runnable
+                searchHandler.postDelayed(runnable, 300)
             }
 
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -300,11 +313,11 @@ class SearchActivity : AppCompatActivity() {
 
         // Clear input when clear icon is clicked
         binding!!.clearIcon.setOnClickListener {
-            binding!!.edittext.setText("")
+            binding?.edittext?.setText("")
         }
 
         // Show history and categories immediately if the field opens empty
-        if (binding!!.edittext.text.isNullOrEmpty()) {
+        if (binding?.edittext?.text.isNullOrEmpty()) {
             showHistoryPanel()
             showBrowseCategories()
         }
@@ -498,38 +511,45 @@ class SearchActivity : AppCompatActivity() {
     private fun refreshData() {
         val checkedChipId = binding?.chipGroup?.checkedChipId ?: R.id.chip_all
         val q = currentQuery
+        val globalSnapshot = globalSearch
+        val songSnapshot = songSearch
+        val albumSnapshot = albumsSearch
+        val playlistSnapshot = playlistsSearch
+        val artistSnapshot = artistsSearch
         lifecycleScope.launch(Dispatchers.Default) {
             val data: MutableList<SearchListItem?> = ArrayList()
             if (checkedChipId == R.id.chip_all) {
-                globalSearch?.data?.topQuery?.results?.forEach { item: TopQuery.Results? ->
+                globalSnapshot?.data?.topQuery?.results?.forEach { item: TopQuery.Results? ->
                     if (item == null) return@forEach
-                    if (!(item.type == "song" || item.type == "album" || item.type == "playlist" || item.type == "artist")) return@forEach
-                    
+                    val itemType = runCatching {
+                        SearchListItem.Type.valueOf(item.type?.uppercase(Locale.ROOT).orEmpty())
+                    }.getOrNull() ?: return@forEach
+
                     val images = item.image
                     val imageUrl = if (!images.isNullOrEmpty()) images[images.size - 1]?.url ?: "" else ""
-                    
+
                     data.add(
                         SearchListItem(
                             item.id,
                             item.title(),
                             item.description(),
                             imageUrl,
-                            SearchListItem.Type.valueOf(item.type.uppercase(Locale.getDefault()))
+                            itemType
                         )
                     )
                 }
-                addSongsData(data)
-                addAlbumsData(data)
-                addPlaylistsData(data)
-                addArtistsData(data)
+                addSongsData(data, songSnapshot, globalSnapshot)
+                addAlbumsData(data, albumSnapshot, globalSnapshot)
+                addPlaylistsData(data, playlistSnapshot, globalSnapshot)
+                addArtistsData(data, artistSnapshot, globalSnapshot)
             } else if (checkedChipId == R.id.chip_song) {
-                addSongsData(data)
+                addSongsData(data, songSnapshot, globalSnapshot)
             } else if (checkedChipId == R.id.chip_albums) {
-                addAlbumsData(data)
+                addAlbumsData(data, albumSnapshot, globalSnapshot)
             } else if (checkedChipId == R.id.chip_playlists) {
-                addPlaylistsData(data)
+                addPlaylistsData(data, playlistSnapshot, globalSnapshot)
             } else if (checkedChipId == R.id.chip_artists) {
-                addArtistsData(data)
+                addArtistsData(data, artistSnapshot, globalSnapshot)
             }
 
             val uniqueData = SongTextUtils.deduplicate(
@@ -551,8 +571,12 @@ class SearchActivity : AppCompatActivity() {
         }
     }
 
-    private fun addSongsData(data: MutableList<SearchListItem?>) {
-        val songList = songSearch?.data?.results
+    private fun addSongsData(
+        data: MutableList<SearchListItem?>,
+        songSnapshot: SongSearch?,
+        globalSnapshot: GlobalSearch?
+    ) {
+        val songList = songSnapshot?.data?.results
         if (!songList.isNullOrEmpty()) {
             songList.forEach { item ->
                 if (item == null) return@forEach
@@ -573,7 +597,7 @@ class SearchActivity : AppCompatActivity() {
                 )
             }
         } else {
-            globalSearch?.data?.songs?.results?.forEach { item: GlobalSearch.Data.Songs.Results? ->
+            globalSnapshot?.data?.songs?.results?.forEach { item: GlobalSearch.Data.Songs.Results? ->
                 if (item == null) return@forEach
                 val images = item.image
                 val imageUrl = if (!images.isNullOrEmpty()) images[images.size - 1]?.url ?: "" else ""
@@ -590,8 +614,12 @@ class SearchActivity : AppCompatActivity() {
         }
     }
 
-    private fun addAlbumsData(data: MutableList<SearchListItem?>) {
-        val albumList = albumsSearch?.data?.results
+    private fun addAlbumsData(
+        data: MutableList<SearchListItem?>,
+        albumSnapshot: AlbumsSearch?,
+        globalSnapshot: GlobalSearch?
+    ) {
+        val albumList = albumSnapshot?.data?.results
         if (!albumList.isNullOrEmpty()) {
             albumList.forEach { item ->
                 if (item == null) return@forEach
@@ -608,7 +636,7 @@ class SearchActivity : AppCompatActivity() {
                 )
             }
         } else {
-            globalSearch?.data?.albums?.results?.forEach { item: GlobalSearch.Data.Albums.Results? ->
+            globalSnapshot?.data?.albums?.results?.forEach { item: GlobalSearch.Data.Albums.Results? ->
                 if (item == null) return@forEach
                 val images = item.image
                 val imageUrl = if (!images.isNullOrEmpty()) images[images.size - 1]?.url ?: "" else ""
@@ -625,8 +653,12 @@ class SearchActivity : AppCompatActivity() {
         }
     }
 
-    private fun addPlaylistsData(data: MutableList<SearchListItem?>) {
-        val playlistList = playlistsSearch?.data?.results
+    private fun addPlaylistsData(
+        data: MutableList<SearchListItem?>,
+        playlistSnapshot: PlaylistsSearch?,
+        globalSnapshot: GlobalSearch?
+    ) {
+        val playlistList = playlistSnapshot?.data?.results
         if (!playlistList.isNullOrEmpty()) {
             playlistList.forEach { item ->
                 if (item == null) return@forEach
@@ -644,7 +676,7 @@ class SearchActivity : AppCompatActivity() {
                 )
             }
         } else {
-            globalSearch?.data?.playlists?.results?.forEach { item: GlobalSearch.Data.Playlists.Results? ->
+            globalSnapshot?.data?.playlists?.results?.forEach { item: GlobalSearch.Data.Playlists.Results? ->
                 if (item == null) return@forEach
                 val images = item.image
                 val imageUrl = if (!images.isNullOrEmpty()) images[images.size - 1]?.url ?: "" else ""
@@ -661,8 +693,12 @@ class SearchActivity : AppCompatActivity() {
         }
     }
 
-    private fun addArtistsData(data: MutableList<SearchListItem?>) {
-        val artistList = artistsSearch?.data?.results
+    private fun addArtistsData(
+        data: MutableList<SearchListItem?>,
+        artistSnapshot: ArtistsSearch?,
+        globalSnapshot: GlobalSearch?
+    ) {
+        val artistList = artistSnapshot?.data?.results
         if (!artistList.isNullOrEmpty()) {
             artistList.forEach { item ->
                 if (item == null) return@forEach
@@ -679,7 +715,7 @@ class SearchActivity : AppCompatActivity() {
                 )
             }
         } else {
-            globalSearch?.data?.artists?.results?.forEach { item: GlobalSearch.Data.Artists.Results? ->
+            globalSnapshot?.data?.artists?.results?.forEach { item: GlobalSearch.Data.Artists.Results? ->
                 if (item == null) return@forEach
                 val images = item.image
                 val imageUrl = if (!images.isNullOrEmpty()) images[images.size - 1]?.url ?: "" else ""
@@ -712,10 +748,12 @@ class SearchActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         MiniPlayerHelper.onActivityResume(this)
+        MiniPlayerHelper.refreshBackdrop(this)
     }
 
     override fun onPause() {
         super.onPause()
+        searchRunnable?.let { searchHandler.removeCallbacks(it) }
         binding?.edittext?.let { et ->
             et.clearFocus()
             hideKeyboard(et)

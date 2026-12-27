@@ -11,15 +11,16 @@
     <androidx.coordinatorlayout.widget.CoordinatorLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        app:layout_constraintBottom_toTopOf="@+id/mini_player"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
+        <!-- Apple Music Full-Bleed Artist Hero Header -->
         <com.google.android.material.appbar.AppBarLayout
             android:id="@+id/collapsing_toolbar_appbarlayout"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/_250sdp"
+            android:layout_height="@dimen/_300sdp"
             android:background="@color/background">
 
             <com.google.android.material.appbar.CollapsingToolbarLayout
@@ -35,29 +36,44 @@
                 <ImageView
                     android:id="@+id/artist_img"
                     android:layout_width="match_parent"
-                    android:layout_height="@dimen/_250sdp"
+                    android:layout_height="match_parent"
                     android:contentDescription="artist-profile-image"
                     android:scaleType="centerCrop"
                     app:layout_collapseMode="parallax" />
+
+                <!-- Bottom dark gradient scrim for crisp artist title over hero photo -->
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/_120sdp"
+                    android:layout_gravity="bottom"
+                    android:background="@drawable/bg_playlist_box_scrim" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="bottom"
-                    android:background="#4D121212"
-                    android:orientation="vertical">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="@dimen/_16sdp"
+                    android:paddingBottom="@dimen/_16sdp">
 
                     <TextView
                         android:id="@+id/artist_name"
-                        android:layout_width="match_parent"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:fontFamily="@font/avenir_next_regular"
-                        android:paddingHorizontal="@dimen/_25sdp"
-                        android:paddingVertical="@dimen/_6sdp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/avenir_next_bold"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="-0.02"
+                        android:maxLines="2"
+                        android:shadowColor="#80000000"
+                        android:shadowDx="0"
+                        android:shadowDy="2"
+                        android:shadowRadius="8"
                         android:text="@string/app_name"
-                        android:textColor="#ffffff"
-                        android:textSize="@dimen/_30ssp"
-                        android:textStyle="bold" />
+                        android:textColor="#FFFFFF"
+                        android:textSize="@dimen/_26ssp" />
 
                 </LinearLayout>
 
@@ -76,40 +92,52 @@
         </com.google.android.material.appbar.AppBarLayout>
 
         <androidx.core.widget.NestedScrollView
+            android:id="@+id/nested_scroll_view"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
             android:fillViewport="true"
             android:overScrollMode="never"
-            android:paddingBottom="@dimen/_12sdp"
+            android:paddingBottom="@dimen/_88sdp"
             app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
             <LinearLayout
+                android:id="@+id/artist_content_container"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingVertical="@dimen/_12sdp">
+                android:paddingTop="@dimen/_14sdp">
 
+                <!-- Top Songs Section (Apple Music bold header + chevron) -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:paddingHorizontal="@dimen/_8sdp">
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="@dimen/_16sdp"
+                    android:paddingBottom="@dimen/_6sdp">
 
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:fontFamily="@font/avenir_next_bold"
+                        android:letterSpacing="-0.01"
                         android:text="Top Songs"
-                        android:textSize="@dimen/_18ssp"
-                        android:textStyle="bold" />
+                        android:textColor="@color/textMain"
+                        android:textSize="@dimen/_17ssp" />
 
                     <TextView
                         android:id="@+id/top_songs_see_more"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="see more"
-                        android:textColor="@color/spotify_green"
-                        android:textStyle="bold" />
+                        android:drawableEnd="@drawable/ic_chevron_right_24"
+                        android:drawablePadding="@dimen/_1sdp"
+                        android:fontFamily="@font/avenir_next_bold"
+                        android:gravity="center_vertical"
+                        android:text="See All"
+                        android:textColor="@color/apple_red"
+                        android:textSize="@dimen/_11ssp"
+                        app:drawableTint="@color/apple_red" />
 
                 </LinearLayout>
 
@@ -119,29 +147,40 @@
                     android:layout_height="wrap_content"
                     android:overScrollMode="never"
                     android:scrollbars="none"
-                    tools:itemCount="5"
+                    tools:itemCount="4"
                     tools:listitem="@layout/activity_artist_profile_view_top_songs_item" />
 
+                <!-- Top Albums Section -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:paddingHorizontal="@dimen/_8sdp">
+                    android:layout_marginTop="@dimen/_18sdp"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="@dimen/_16sdp"
+                    android:paddingBottom="@dimen/_6sdp">
 
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:fontFamily="@font/avenir_next_bold"
+                        android:letterSpacing="-0.01"
                         android:text="Top Albums"
-                        android:textSize="@dimen/_18ssp"
-                        android:textStyle="bold" />
+                        android:textColor="@color/textMain"
+                        android:textSize="@dimen/_17ssp" />
 
                     <TextView
                         android:id="@+id/top_albums_see_more"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="see more"
-                        android:textColor="@color/spotify_green"
-                        android:textStyle="bold" />
+                        android:drawableEnd="@drawable/ic_chevron_right_24"
+                        android:drawablePadding="@dimen/_1sdp"
+                        android:fontFamily="@font/avenir_next_bold"
+                        android:gravity="center_vertical"
+                        android:text="See All"
+                        android:textColor="@color/apple_red"
+                        android:textSize="@dimen/_11ssp"
+                        app:drawableTint="@color/apple_red" />
 
                 </LinearLayout>
 
@@ -151,29 +190,40 @@
                     android:layout_height="wrap_content"
                     android:overScrollMode="never"
                     android:scrollbars="none"
-                    tools:itemCount="5"
+                    tools:itemCount="4"
                     tools:listitem="@layout/activity_artist_profile_view_top_songs_item" />
 
+                <!-- Top Singles Section -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:paddingHorizontal="@dimen/_8sdp">
+                    android:layout_marginTop="@dimen/_18sdp"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="@dimen/_16sdp"
+                    android:paddingBottom="@dimen/_6sdp">
 
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:fontFamily="@font/avenir_next_bold"
+                        android:letterSpacing="-0.01"
                         android:text="Top Singles"
-                        android:textSize="@dimen/_18ssp"
-                        android:textStyle="bold" />
+                        android:textColor="@color/textMain"
+                        android:textSize="@dimen/_17ssp" />
 
                     <TextView
                         android:id="@+id/top_singles_see_more"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="see more"
-                        android:textColor="@color/spotify_green"
-                        android:textStyle="bold" />
+                        android:drawableEnd="@drawable/ic_chevron_right_24"
+                        android:drawablePadding="@dimen/_1sdp"
+                        android:fontFamily="@font/avenir_next_bold"
+                        android:gravity="center_vertical"
+                        android:text="See All"
+                        android:textColor="@color/apple_red"
+                        android:textSize="@dimen/_11ssp"
+                        app:drawableTint="@color/apple_red" />
 
                 </LinearLayout>
 
@@ -183,7 +233,7 @@
                     android:layout_height="wrap_content"
                     android:overScrollMode="never"
                     android:scrollbars="none"
-                    tools:itemCount="5"
+                    tools:itemCount="4"
                     tools:listitem="@layout/activity_artist_profile_view_top_songs_item" />
 
             </LinearLayout>
@@ -195,8 +245,10 @@
     <include
         android:id="@+id/mini_player"
         layout="@layout/layout_mini_player"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/_14sdp"
+        android:layout_marginBottom="@dimen/_12sdp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />

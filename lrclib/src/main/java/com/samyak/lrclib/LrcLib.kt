@@ -4,6 +4,7 @@ import com.samyak.lrclib.models.Track
 import com.samyak.lrclib.models.bestMatchingFor
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.get
@@ -18,6 +19,12 @@ import kotlin.math.abs
 object LrcLib {
     private val client by lazy {
         HttpClient {
+            install(HttpTimeout) {
+                connectTimeoutMillis = 15_000L
+                requestTimeoutMillis = 20_000L
+                socketTimeoutMillis = 20_000L
+            }
+
             install(ContentNegotiation) {
                 json(
                     Json {
@@ -69,24 +76,23 @@ object LrcLib {
         album: String? = null,
         callback: (String) -> Unit,
     ) {
-        val tracks = queryLyrics(artist, title, album)
+        val tracks = runCatching { queryLyrics(artist, title, album) }.getOrNull() ?: return
         var count = 0
         var plain = 0
         tracks.forEach {
-            if (count <= 4) {
-                if (it.syncedLyrics != null && duration == -1) {
+            if (count >= 4) return@forEach
+            if (it.syncedLyrics != null && duration == -1) {
+                count++
+                callback(it.syncedLyrics)
+            } else {
+                if (it.syncedLyrics != null && abs(it.duration - duration) <= 2) {
                     count++
-                    it.syncedLyrics.let(callback)
-                } else {
-                    if (it.syncedLyrics != null && abs(it.duration - duration) <= 2) {
-                        count++
-                        it.syncedLyrics.let(callback)
-                    }
-                    if (it.plainLyrics != null && abs(it.duration - duration) <= 2 && plain == 0) {
-                        count++
-                        plain++
-                        it.plainLyrics.let(callback)
-                    }
+                    callback(it.syncedLyrics)
+                }
+                if (count < 4 && it.plainLyrics != null && abs(it.duration - duration) <= 2 && plain == 0) {
+                    count++
+                    plain++
+                    callback(it.plainLyrics)
                 }
             }
         }
@@ -107,26 +113,30 @@ object LrcLib {
             get() =
                 runCatching {
                     val timestampRegex = Regex("""^\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?](.*)""")
-                    buildMap {
-                        text.trim().lines().forEach { line ->
-                            val trimmed = line.trim()
-                            val match = timestampRegex.find(trimmed)
-                            if (match != null) {
-                                val minutes = match.groupValues[1].toLongOrNull() ?: 0L
-                                val seconds = match.groupValues[2].toLongOrNull() ?: 0L
-                                val fractionStr = match.groupValues[3]
-                                val millis = when (fractionStr.length) {
-                                    1 -> fractionStr.toLong() * 100L
-                                    2 -> fractionStr.toLong() * 10L
-                                    3 -> fractionStr.toLong()
-                                    else -> 0L
-                                }
-                                val totalTimeMs = minutes * 60 * 1000L + seconds * 1000L + millis
-                                val lyric = match.groupValues[4].trim()
-                                put(totalTimeMs, lyric)
+                    val map = java.util.TreeMap<Long, String>()
+                    text.trim().lines().forEach { line ->
+                        val trimmed = line.trim()
+                        val match = timestampRegex.find(trimmed)
+                        if (match != null) {
+                            val minutes = match.groupValues[1].toLongOrNull() ?: 0L
+                            val seconds = match.groupValues[2].toLongOrNull() ?: 0L
+                            val fractionStr = match.groupValues[3]
+                            val fraction = fractionStr.toLongOrNull() ?: 0L
+                            val millis = when (fractionStr.length) {
+                                1 -> fraction * 100L
+                                2 -> fraction * 10L
+                                3 -> fraction
+                                else -> 0L
+                            }
+                            val totalTimeMs = minutes * 60 * 1000L + seconds * 1000L + millis
+                            val lyric = match.groupValues[4].trim()
+                            val existing = map[totalTimeMs]
+                            if (existing == null || (existing.isBlank() && lyric.isNotBlank())) {
+                                map[totalTimeMs] = lyric
                             }
                         }
                     }
+                    map
                 }.getOrNull()
     }
 }

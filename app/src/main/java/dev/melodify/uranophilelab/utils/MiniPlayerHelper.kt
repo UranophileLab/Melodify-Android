@@ -34,8 +34,8 @@ import java.lang.ref.WeakReference
 object MiniPlayerHelper {
     private val handler = Handler(Looper.getMainLooper())
     private var activeActivity: WeakReference<AppCompatActivity>? = null
-    private var lastTrackId: String? = null
-    
+    private val lastTrackIdByActivity = java.util.WeakHashMap<AppCompatActivity, String?>()
+
     private val updateRunnable = object : Runnable {
         override fun run() {
             val act = activeActivity?.get()
@@ -44,6 +44,18 @@ object MiniPlayerHelper {
                 handler.postDelayed(this, 1000)
             }
         }
+    }
+
+    private val delayedUpdateRunnable = Runnable {
+        val act = activeActivity?.get()
+        if (act != null && !act.isFinishing && !act.isDestroyed) {
+            updatePlayBar(act)
+        }
+    }
+
+    private fun scheduleDelayedUpdate() {
+        handler.removeCallbacks(delayedUpdateRunnable)
+        handler.postDelayed(delayedUpdateRunnable, 100)
     }
     
     fun initMiniPlayer(activity: AppCompatActivity) {
@@ -65,7 +77,7 @@ object MiniPlayerHelper {
         activity.findViewById<View>(R.id.play_bar_play_pause_icon)?.setOnClickListener { view ->
             HapticUtil.tap(view)
             MusicPlayerManager.togglePlayPause()
-            handler.postDelayed({ updatePlayBar(activity) }, 100)
+            scheduleDelayedUpdate()
         }
         
         activity.findViewById<View>(R.id.play_bar_prev_icon)?.setOnClickListener { view ->
@@ -73,7 +85,7 @@ object MiniPlayerHelper {
             view.alpha = 0.5f
             view.animate().alpha(1.0f).setDuration(200).start()
             MusicPlayerManager.prevTrack()
-            handler.postDelayed({ updatePlayBar(activity) }, 100)
+            scheduleDelayedUpdate()
         }
         
         activity.findViewById<View>(R.id.play_bar_next_icon)?.setOnClickListener { view ->
@@ -81,7 +93,7 @@ object MiniPlayerHelper {
             view.alpha = 0.5f
             view.animate().alpha(1.0f).setDuration(200).start()
             MusicPlayerManager.nextTrack()
-            handler.postDelayed({ updatePlayBar(activity) }, 100)
+            scheduleDelayedUpdate()
         }
 
         activity.findViewById<View>(R.id.play_bar_queue_icon)?.setOnClickListener { view ->
@@ -104,8 +116,16 @@ object MiniPlayerHelper {
         nestedScrollView: NestedScrollView,
         scrollableContent: View,
     ) {
+        attachBackdropView(activity, nestedScrollView, scrollableContent)
+    }
+
+    fun attachBackdropView(
+        activity: AppCompatActivity,
+        scrollContainer: View,
+        scrollableContent: View = scrollContainer,
+    ) {
         val blurBg = activity.findViewById<LiquidGlassBackdropView>(R.id.play_bar_blur_bg) ?: return
-        blurBg.attachToScrollView(nestedScrollView, scrollableContent)
+        blurBg.attachToView(scrollContainer, scrollableContent)
         activity.findViewById<View>(R.id.play_bar_inner_container)?.let { inner ->
             inner.outlineProvider = pillOutlineProvider
             inner.clipToOutline = true
@@ -126,6 +146,7 @@ object MiniPlayerHelper {
         if (activeActivity?.get() == activity) {
             activeActivity = null
             handler.removeCallbacks(updateRunnable)
+            handler.removeCallbacks(delayedUpdateRunnable)
         }
     }
     
@@ -149,8 +170,9 @@ object MiniPlayerHelper {
         val prevIcon = activity.findViewById<ImageView>(R.id.play_bar_prev_icon)
         val nextIcon = activity.findViewById<ImageView>(R.id.play_bar_next_icon)
         
-        if (lastTrackId != MusicPlayerManager.MUSIC_ID) {
-            lastTrackId = MusicPlayerManager.MUSIC_ID
+        val currentTrackId = MusicPlayerManager.MUSIC_ID
+        if (lastTrackIdByActivity[activity] != currentTrackId) {
+            lastTrackIdByActivity[activity] = currentTrackId
             val rv = activity.findViewById<RecyclerView>(R.id.recycler_view)
                 ?: activity.findViewById<RecyclerView>(R.id.top_songs_recyclerview)
             rv?.adapter?.notifyDataSetChanged()
@@ -163,9 +185,10 @@ object MiniPlayerHelper {
         titleText?.isSelected = true
         descText?.isSelected = true
         
-        if (coverImage != null && !MusicPlayerManager.IMAGE_URL.isNullOrBlank() && MusicPlayerManager.IMAGE_URL != "<shimmer>") {
+        val imageUrl = MusicPlayerManager.IMAGE_URL
+        if (coverImage != null && !imageUrl.isNullOrBlank() && imageUrl != "<shimmer>") {
             try {
-                Glide.with(coverImage.context).load(MusicPlayerManager.IMAGE_URL!!.toUri()).into(coverImage)
+                Glide.with(coverImage.context).load(imageUrl.toUri()).into(coverImage)
             } catch (e: Exception) {
                 Log.e("MiniPlayerHelper", "Error loading image: ${e.message}")
             }
@@ -229,12 +252,12 @@ object MiniPlayerHelper {
             sheenOverlay?.visibility = View.GONE
             glassOverlay?.visibility = View.VISIBLE
             if (isNightMode) {
-                val tinted = ColorUtils.setAlphaComponent(bgCardColor, 0x82)
+                val tinted = ColorUtils.setAlphaComponent(bgCardColor, 0x62)
                 glassOverlay?.background = GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(
                         tinted,
-                        ColorUtils.setAlphaComponent(bgCardColor, 0x6E),
+                        ColorUtils.setAlphaComponent(bgCardColor, 0x4A),
                     ),
                 ).apply {
                     cornerRadius = density * 999f
@@ -290,6 +313,7 @@ object MiniPlayerHelper {
     }
 
     fun showQueueBottomSheet(activity: AppCompatActivity) {
+        if (activity.isFinishing || activity.isDestroyed) return
         val bottomSheetDialog = BottomSheetDialog(activity, R.style.MyBottomSheetDialogTheme)
         val dialogView = activity.layoutInflater.inflate(R.layout.dialog_queue, null)
         bottomSheetDialog.setContentView(dialogView)
@@ -305,10 +329,11 @@ object MiniPlayerHelper {
         nowPlayingTitle.text = MusicPlayerManager.MUSIC_TITLE
         val artistDesc = MusicPlayerManager.MUSIC_DESCRIPTION
         nowPlayingArtist.text = if (!artistDesc.isNullOrBlank() && !artistDesc.startsWith("•")) "• $artistDesc" else (artistDesc ?: "")
-        if (!MusicPlayerManager.IMAGE_URL.isNullOrBlank() && MusicPlayerManager.IMAGE_URL != "<shimmer>") {
+        val nowPlayingImageUrl = MusicPlayerManager.IMAGE_URL
+        if (!nowPlayingImageUrl.isNullOrBlank() && nowPlayingImageUrl != "<shimmer>") {
             try {
-                Glide.with(nowPlayingCover.context).load(MusicPlayerManager.IMAGE_URL!!.toUri()).into(nowPlayingCover)
-            } catch (e: Exception) {}
+                Glide.with(nowPlayingCover.context).load(nowPlayingImageUrl.toUri()).into(nowPlayingCover)
+            } catch (_: Exception) {}
         }
 
         queueRecyclerView.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(activity)

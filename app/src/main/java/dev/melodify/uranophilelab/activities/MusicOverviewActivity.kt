@@ -103,6 +103,7 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
     private var lastTrackIdForLyrics: String? = null
     private var lyricsJob: kotlinx.coroutines.Job? = null
     private var isUserSeeking = false
+    private var prepareRetryCount = 0
     private var lastLyricItemClickedTime = 0L
     private var lastLyricsToggledTime = 0L
     private var pendingDownloadAction: (() -> Unit)? = null
@@ -338,7 +339,7 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
             dev.melodify.uranophilelab.utils.MiniPlayerHelper.showQueueBottomSheet(this)
         }
 
-        if ((MusicPlayerManager.trackQueue?.size ?: 0) <= 1) binding!!.shuffleIcon.visibility = View.INVISIBLE
+        updateShuffleButtonState()
 
         binding!!.playPauseImage.setOnClickListener(View.OnClickListener { v: View? ->
             HapticUtil.tap(v)
@@ -652,6 +653,11 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
 
         binding!!.moreIcon.setOnClickListener(View.OnClickListener { v ->
             HapticUtil.tap(v)
+            val song = mSongResponse?.data?.getOrNull(0)
+            if (song == null) {
+                Toast.makeText(this@MusicOverviewActivity, "Track info still loading...", Toast.LENGTH_SHORT).show()
+                return@OnClickListener
+            }
             val bottomSheetDialog = BottomSheetDialog(
                 this@MusicOverviewActivity,
                 R.style.MyBottomSheetDialogTheme
@@ -669,7 +675,6 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
             val linearLayout = _binding.main
 
             _binding.goToAlbum.setOnClickListener(View.OnClickListener {
-                val song = mSongResponse?.data?.getOrNull(0) ?: return@OnClickListener
                 if (song.album == null) return@OnClickListener
                 val album = song.album
                 startActivity(
@@ -694,14 +699,12 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
                 )
             })
 
-            val song = mSongResponse?.data?.getOrNull(0) ?: return@OnClickListener
-
-            if (TrackDownloader.isAlreadyDownloaded(song.name())) {
+            if (TrackDownloader.isAlreadyDownloaded(song.name(), song.id)) {
                 _binding.download.titleTextView?.text = "Download Manager"
             }
 
-            _binding.download.setOnClickListener(View.OnClickListener { v: View? ->
-                if (TrackDownloader.isAlreadyDownloaded(song.name())) {
+            _binding.download.setOnClickListener(View.OnClickListener { _: View? ->
+                if (TrackDownloader.isAlreadyDownloaded(song.name(), song.id)) {
                     startActivity(
                         Intent(
                             this@MusicOverviewActivity,
@@ -710,6 +713,8 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
                     )
                     return@OnClickListener
                 }
+                val downloadBindingRef = java.lang.ref.WeakReference(_binding)
+                val dialogRef = java.lang.ref.WeakReference(bottomSheetDialog)
                 runWithStoragePermission {
                     val progressDialog = ProgressDialog(this@MusicOverviewActivity)
                     progressDialog.setMessage("Downloading...")
@@ -732,12 +737,14 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
                         override fun onFinished() {
                             runCatching { if (progressDialog.isShowing) progressDialog.dismiss() }
                             if (isFinishing || isDestroyed) return
-                            if (TrackDownloader.isAlreadyDownloaded(song.name())) {
+                            if (TrackDownloader.isAlreadyDownloaded(song.name(), song.id)) {
                                 Toast.makeText(
                                     this@MusicOverviewActivity, "Successfully Downloaded.",
                                     Toast.LENGTH_SHORT
                                 ).show()
-                                _binding.download.titleTextView?.text = "Download Manager"
+                                if (dialogRef.get()?.isShowing == true) {
+                                    downloadBindingRef.get()?.download?.titleTextView?.text = "Download Manager"
+                                }
                             }
                         }
 
@@ -848,6 +855,8 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
     }
 
     override fun onDestroy() {
+        pendingDownloadAction = null
+        lyricsJob?.cancel()
         musicService?.setCallback(null)
         musicService = null
         handler.removeCallbacksAndMessages(null)
@@ -1069,20 +1078,19 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
                     if (!fetchedLyrics.isNullOrEmpty()) {
                         val sentencesMap = com.samyak.lrclib.LrcLib.Lyrics(fetchedLyrics).sentences
                         if (!sentencesMap.isNullOrEmpty()) {
-                            currentLyricsList = sentencesMap.toList()
-                            Log.i(TAG, "Fetched ${currentLyricsList?.size} lyric lines")
-                            
-                            lyricsAdapter = LyricsAdapter(currentLyricsList!!)
-                            val rv = binding!!.lyricsRecycler
-                            run {
-                                rv.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this@MusicOverviewActivity)
-                                rv.adapter = lyricsAdapter
-                                currentLyricsRecyclerView = rv
+                            val list = sentencesMap.toList()
+                            currentLyricsList = list
+                            Log.i(TAG, "Fetched ${list.size} lyric lines")
 
-                                if (wasVisible) {
-                                    rv.visibility = View.VISIBLE
-                                    binding!!.coverImageCard.visibility = View.GONE
-                                }
+                            val rv = binding?.lyricsRecycler ?: return@withContext
+                            lyricsAdapter = LyricsAdapter(list)
+                            rv.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this@MusicOverviewActivity)
+                            rv.adapter = lyricsAdapter
+                            currentLyricsRecyclerView = rv
+
+                            if (wasVisible) {
+                                rv.visibility = View.VISIBLE
+                                binding?.coverImageCard?.visibility = View.GONE
                             }
                         }
                     } else {
@@ -1191,11 +1199,12 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
     fun prepareMediaPLayer() {
         try {
             MusicPlayerManager.prepareMediaPlayer()
+            prepareRetryCount = 0
 
             // Wait until player is actually ready
             val p = MusicPlayerManager.player
             if (p != null && p.duration > 0) {
-                binding!!.totalDuration.text = convertDuration(p.duration)
+                binding?.totalDuration?.text = convertDuration(p.duration)
             } else {
                 // If duration is not yet available, set a default or retry
                 binding?.totalDuration?.text = "00:00"
@@ -1219,13 +1228,18 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
             updateSeekbar()
         } catch (e: Exception) {
             Log.e(TAG, "Error preparing media player", e)
-            // Try to recover
-            Toast.makeText(this, "Error playing track. Retrying...", Toast.LENGTH_SHORT).show()
-            handler.postDelayed({
-                if (!isFinishing && !isDestroyed) {
-                    this.prepareMediaPLayer()
-                }
-            }, 1000)
+            if (prepareRetryCount < 3) {
+                prepareRetryCount++
+                Toast.makeText(this, "Error playing track. Retrying...", Toast.LENGTH_SHORT).show()
+                handler.postDelayed({
+                    if (!isFinishing && !isDestroyed) {
+                        this.prepareMediaPLayer()
+                    }
+                }, 1000)
+            } else {
+                prepareRetryCount = 0
+                Toast.makeText(this, "Unable to play this track.", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -1267,31 +1281,37 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
     private val mUpdateTimeTask = Runnable { this.updateTrackInfo() }
 
     private fun getCurrentTrackMetadata(): Triple<String, String, String> {
-        val currentTrackData = MusicPlayerManager.CURRENT_TRACK?.data?.getOrNull(0)
+        val currentTrackData = MusicPlayerManager.CURRENT_TRACK?.data?.firstOrNull()
+        val managerImage = MusicPlayerManager.IMAGE_URL
+        val localImage = IMAGE_URL
+        val managerTitle = MusicPlayerManager.MUSIC_TITLE
+        val managerDesc = MusicPlayerManager.MUSIC_DESCRIPTION
+        val bindingTitle = binding?.title?.text?.toString()
+        val bindingDesc = binding?.description?.text?.toString()
 
         // 1. Cover URL
         val coverUrl = when {
-            !MusicPlayerManager.IMAGE_URL.isNullOrBlank() && MusicPlayerManager.IMAGE_URL != "<shimmer>" -> MusicPlayerManager.IMAGE_URL!!
-            !IMAGE_URL.isNullOrBlank() && IMAGE_URL != "<shimmer>" -> IMAGE_URL!!
+            !managerImage.isNullOrBlank() && managerImage != "<shimmer>" -> managerImage
+            !localImage.isNullOrBlank() && localImage != "<shimmer>" -> localImage
             !currentTrackData?.image.isNullOrEmpty() -> currentTrackData?.image?.lastOrNull()?.url ?: ""
-            !mSongResponse?.data.isNullOrEmpty() -> mSongResponse?.data?.getOrNull(0)?.image?.lastOrNull()?.url ?: ""
+            !mSongResponse?.data.isNullOrEmpty() -> mSongResponse?.data?.firstOrNull()?.image?.lastOrNull()?.url ?: ""
             else -> ""
         }
 
         // 2. Title
         val title = when {
-            !binding?.title?.text.isNullOrBlank() && binding?.title?.text != "loading..." -> binding!!.title.text.toString()
-            !MusicPlayerManager.MUSIC_TITLE.isNullOrBlank() -> MusicPlayerManager.MUSIC_TITLE!!
+            !bindingTitle.isNullOrBlank() && bindingTitle != "loading..." -> bindingTitle
+            !managerTitle.isNullOrBlank() -> managerTitle
             currentTrackData != null -> currentTrackData.name()
-            !mSongResponse?.data.isNullOrEmpty() -> mSongResponse!!.data!![0]!!.name()
+            !mSongResponse?.data.isNullOrEmpty() -> mSongResponse?.data?.firstOrNull()?.name() ?: "Unknown Track"
             else -> "Unknown Track"
         }
 
         // 3. Artist
         val artist = when {
-            !MusicPlayerManager.MUSIC_DESCRIPTION.isNullOrBlank() -> MusicPlayerManager.MUSIC_DESCRIPTION!!
-            !binding?.description?.text.isNullOrBlank() -> binding!!.description.text.toString()
-            currentTrackData?.artists?.primary?.isNotEmpty() == true -> currentTrackData.artists!!.primary!![0]!!.name()
+            !managerDesc.isNullOrBlank() -> managerDesc
+            !bindingDesc.isNullOrBlank() -> bindingDesc
+            !currentTrackData?.artists?.primary.isNullOrEmpty() -> currentTrackData?.artists?.primary?.firstOrNull()?.name() ?: ""
             artistsList.isNotEmpty() -> artistsList[0].name()
             else -> ""
         }
@@ -1329,8 +1349,7 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
             SHARE_URL = currentTrackData.url ?: SHARE_URL
             artistsList = currentTrackData.artists?.primary?.filterNotNull()?.toMutableList() ?: artistsList
         }
-        binding?.shuffleIcon?.visibility =
-            if ((MusicPlayerManager.trackQueue?.size ?: 0) > 1) View.VISIBLE else View.INVISIBLE
+        updateShuffleButtonState()
 
         updateFavoriteStatus()
 
@@ -1385,6 +1404,15 @@ class MusicOverviewActivity : AppCompatActivity(), ActionPlaying, ServiceConnect
         if (!isFinishing && !isDestroyed) {
             mHandler.postDelayed(mUpdateTimeTask, 1000)
         }
+    }
+
+    private fun updateShuffleButtonState() {
+        val shuffleIcon = binding?.shuffleIcon ?: return
+        val canShuffle = (MusicPlayerManager.trackQueue?.size ?: 0) > 1
+        shuffleIcon.visibility = View.VISIBLE
+        shuffleIcon.isEnabled = canShuffle
+        shuffleIcon.isClickable = canShuffle
+        shuffleIcon.alpha = if (canShuffle) 1f else 0.35f
     }
 
     private fun updateRepeatButtonUI() {

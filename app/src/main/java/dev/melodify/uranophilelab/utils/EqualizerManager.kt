@@ -26,16 +26,15 @@ object EqualizerManager {
         fun onEqualizerStateChanged(enabled: Boolean, presetId: String?, gains: FloatArray)
     }
 
-    private val listeners = mutableListOf<EqualizerChangeListener>()
+    private val listeners = java.util.concurrent.CopyOnWriteArrayList<java.lang.ref.WeakReference<EqualizerChangeListener>>()
 
     fun addListener(listener: EqualizerChangeListener) {
-        if (!listeners.contains(listener)) {
-            listeners.add(listener)
-        }
+        listeners.removeAll { it.get() == null || it.get() === listener }
+        listeners.add(java.lang.ref.WeakReference(listener))
     }
 
     fun removeListener(listener: EqualizerChangeListener) {
-        listeners.remove(listener)
+        listeners.removeAll { it.get() == null || it.get() === listener }
     }
 
     fun init(context: Context) {
@@ -176,8 +175,13 @@ object EqualizerManager {
     }
 
     private fun notifyListeners() {
-        for (listener in listeners) {
-            listener.onEqualizerStateChanged(isEnabled, currentPresetId, gains)
+        for (ref in listeners) {
+            val listener = ref.get()
+            if (listener == null) {
+                listeners.remove(ref)
+            } else {
+                listener.onEqualizerStateChanged(isEnabled, currentPresetId, gains)
+            }
         }
     }
 }

@@ -48,14 +48,17 @@ class MelodifyGlassNavBar @JvmOverloads constructor(
 
         capsuleTabViews[R.id.nav_home] = binding.tabHome
         capsuleTabViews[R.id.nav_favorites] = binding.tabFavorites
+        capsuleTabViews[R.id.nav_radio] = binding.tabRadio
         capsuleTabViews[R.id.nav_library] = binding.tabLibrary
 
         tabIcons[R.id.nav_home] = binding.tabHomeIcon
         tabIcons[R.id.nav_favorites] = binding.tabFavoritesIcon
+        tabIcons[R.id.nav_radio] = binding.tabRadioIcon
         tabIcons[R.id.nav_library] = binding.tabLibraryIcon
 
         tabLabels[R.id.nav_home] = binding.tabHomeLabel
         tabLabels[R.id.nav_favorites] = binding.tabFavoritesLabel
+        tabLabels[R.id.nav_radio] = binding.tabRadioLabel
         tabLabels[R.id.nav_library] = binding.tabLibraryLabel
 
         setupClickListeners()

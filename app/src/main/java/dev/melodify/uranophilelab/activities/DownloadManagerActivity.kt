@@ -38,6 +38,14 @@ class DownloadManagerActivity : AppCompatActivity() {
         binding = ActivityDownloadManagerBinding.inflate(layoutInflater)
         setContentView(binding.getRoot())
         MiniPlayerHelper.initMiniPlayer(this)
+        val dlScroll = binding.nestedScrollView
+        val dlContent = binding.downloadsContentContainer
+        if (dlScroll != null && dlContent != null) {
+            MiniPlayerHelper.attachBackdropView(this, dlScroll, dlContent)
+            dlContent.postDelayed({
+                if (!isFinishing && !isDestroyed) MiniPlayerHelper.refreshBackdrop(this)
+            }, 350L)
+        }
 
         binding.recyclerView.layoutManager = LinearLayoutManager(this)
         binding.recyclerView.attachSnapHelper()
@@ -46,15 +54,15 @@ class DownloadManagerActivity : AppCompatActivity() {
     }
 
     private fun ensurePermissionAndLoad() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val perm = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> Manifest.permission.READ_MEDIA_AUDIO
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> Manifest.permission.READ_EXTERNAL_STORAGE
+            else -> null
+        }
+        if (perm == null || ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED) {
             loadDownloadedTracks()
         } else {
-            val perm = Manifest.permission.READ_EXTERNAL_STORAGE
-            if (ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED) {
-                loadDownloadedTracks()
-            } else {
-                audioPermissionLauncher.launch(perm)
-            }
+            audioPermissionLauncher.launch(perm)
         }
     }
 
@@ -74,6 +82,7 @@ class DownloadManagerActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         MiniPlayerHelper.onActivityResume(this)
+        MiniPlayerHelper.refreshBackdrop(this)
     }
 
     override fun onPause() {

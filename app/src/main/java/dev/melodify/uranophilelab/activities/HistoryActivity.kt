@@ -41,6 +41,8 @@ class HistoryActivity : AppCompatActivity() {
 
         BaseApplicationClass.updateTheme(this)
         MiniPlayerHelper.initMiniPlayer(this)
+        MiniPlayerHelper.attachBackdropView(this, binding.nestedScroll, binding.contentLayout)
+        binding.contentLayout.postDelayed({ MiniPlayerHelper.refreshBackdrop(this) }, 350L)
 
         binding.songsRecycler.layoutManager = LinearLayoutManager(this)
         binding.albumsRecycler.layoutManager = LinearLayoutManager(this)
@@ -58,6 +60,7 @@ class HistoryActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         MiniPlayerHelper.onActivityResume(this)
+        MiniPlayerHelper.refreshBackdrop(this)
         loadHistoryData()
     }
 

@@ -33,12 +33,12 @@
         android:foreground="?attr/selectableItemBackground"
         android:stateListAnimator="@null"
         app:cardBackgroundColor="@color/home_hero_default_footer"
-        app:cardCornerRadius="@dimen/_16sdp"
+        app:cardCornerRadius="15dp"
         app:cardElevation="@dimen/_4sdp"
         app:cardMaxElevation="@dimen/_6sdp"
         app:cardPreventCornerOverlap="false"
         app:strokeColor="@color/home_card_stroke"
-        app:strokeWidth="0.75dp">
+        app:strokeWidth="0.5dp">
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
@@ -85,12 +85,12 @@
                 app:layout_constraintTop_toTopOf="parent"
                 app:tint="@android:color/white" />
 
-            <!-- Palette-tinted Solid Editorial Footer Band -->
+            <!-- Apple Music Gradient Editorial Footer Band -->
             <LinearLayout
                 android:id="@+id/hero_footer"
                 android:layout_width="0dp"
-                android:layout_height="@dimen/_64sdp"
-                android:background="@color/home_hero_default_footer"
+                android:layout_height="@dimen/_58sdp"
+                android:background="@drawable/bg_apple_hero_footer"
                 android:gravity="center"
                 android:orientation="vertical"
                 android:paddingHorizontal="@dimen/_12sdp"

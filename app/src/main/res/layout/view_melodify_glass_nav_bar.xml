@@ -123,6 +123,39 @@
 
                     </LinearLayout>
 
+                    <!-- Radio Tab (next to Favorites, matching reference mockup) -->
+                    <LinearLayout
+                        android:id="@+id/tab_radio"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:paddingVertical="@dimen/_3sdp">
+
+                        <ImageView
+                            android:id="@+id/tab_radio_icon"
+                            android:layout_width="@dimen/_18sdp"
+                            android:layout_height="@dimen/_18sdp"
+                            android:contentDescription="Radio"
+                            android:src="@drawable/ic_radio_waves_24"
+                            app:tint="@color/glass_icon_inactive" />
+
+                        <TextView
+                            android:id="@+id/tab_radio_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:fontFamily="@font/avenir_next_bold"
+                            android:includeFontPadding="false"
+                            android:text="Radio"
+                            android:textColor="@color/glass_icon_inactive"
+                            android:textSize="@dimen/_8ssp" />
+
+                    </LinearLayout>
+
                     <!-- Library Tab -->
                     <LinearLayout
                         android:id="@+id/tab_library"

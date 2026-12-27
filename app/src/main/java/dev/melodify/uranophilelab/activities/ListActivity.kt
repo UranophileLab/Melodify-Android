@@ -96,6 +96,12 @@ class ListActivity : AppCompatActivity() {
         binding = ActivityListBinding.inflate(layoutInflater)
         setContentView(binding!!.getRoot())
         MiniPlayerHelper.initMiniPlayer(this)
+        val listScroll = binding?.nestedScrollView
+        val listContent = binding?.listContentContainer
+        if (listScroll != null && listContent != null) {
+            MiniPlayerHelper.attachBackdrop(this, listScroll, listContent)
+            listContent.postDelayed({ MiniPlayerHelper.refreshBackdrop(this) }, 350L)
+        }
 
         binding!!.recyclerView.setLayoutManager(LinearLayoutManager(this))
         binding!!.recyclerView.attachSnapHelper()
@@ -134,6 +140,7 @@ class ListActivity : AppCompatActivity() {
 
         binding?.playAllBtn?.setOnClickListener(playAction)
         binding?.playAllCard?.setOnClickListener(playAction)
+        binding?.shufflePillContainer?.setOnClickListener { binding?.shuffleBtn?.performClick() }
 
         binding?.shuffleBtn?.setOnClickListener {
             val validQueue = trackQueue.filterNotNull().filter { it.isNotBlank() && it != "<shimmer>" }
@@ -187,8 +194,8 @@ class ListActivity : AppCompatActivity() {
                             val songResponse = Gson().fromJson(response, SongResponse::class.java)
                             val songsToDownload = songResponse?.data?.filterNotNull().orEmpty()
                             if (songResponse?.success == true && songsToDownload.isNotEmpty()) {
-                                var downloadedCount = 0
-                                var failedCount = 0
+                                val downloadedCount = java.util.concurrent.atomic.AtomicInteger(0)
+                                val failedCount = java.util.concurrent.atomic.AtomicInteger(0)
                                 val totalCount = songsToDownload.size
                                 val settingsMgr = SettingsActivity.SettingsSharedPrefManager(this@ListActivity)
                                 val downloadFormat = TrackDownloader.DownloadFormat.fromExtension(
@@ -199,21 +206,23 @@ class ListActivity : AppCompatActivity() {
                                         this@ListActivity, song, downloadFormat, object : TrackDownloader.TrackDownloadListener {
                                             override fun onStarted() {}
                                             override fun onFinished() {
-                                                downloadedCount++
-                                                if (downloadedCount + failedCount == totalCount && !isFinishing && !isDestroyed) {
-                                                    val msg = if (failedCount == 0) {
-                                                        "Downloaded $downloadedCount tracks!"
+                                                val done = downloadedCount.incrementAndGet()
+                                                val failed = failedCount.get()
+                                                if (done + failed == totalCount && !isFinishing && !isDestroyed) {
+                                                    val msg = if (failed == 0) {
+                                                        "Downloaded $done tracks!"
                                                     } else {
-                                                        "Downloaded $downloadedCount tracks ($failedCount failed)"
+                                                        "Downloaded $done tracks ($failed failed)"
                                                     }
                                                     Toast.makeText(this@ListActivity, msg, Toast.LENGTH_SHORT).show()
                                                 }
                                             }
                                             override fun onError(errorMessage: String?) {
-                                                failedCount++
-                                                if (downloadedCount + failedCount == totalCount && !isFinishing && !isDestroyed) {
-                                                    val msg = if (downloadedCount > 0) {
-                                                        "Downloaded $downloadedCount tracks ($failedCount failed)"
+                                                val failed = failedCount.incrementAndGet()
+                                                val done = downloadedCount.get()
+                                                if (done + failed == totalCount && !isFinishing && !isDestroyed) {
+                                                    val msg = if (done > 0) {
+                                                        "Downloaded $done tracks ($failed failed)"
                                                     } else {
                                                         errorMessage ?: "Download failed"
                                                     }
@@ -304,31 +313,38 @@ class ListActivity : AppCompatActivity() {
         val isAlbumPlaying = !currentMusicId.isNullOrBlank() && trackQueue.contains(currentMusicId)
 
         val btn = b.playAllBtn
+        val isActivePlaying = isAlbumPlaying && isPlaying
         if (btn is ImageView) {
-            btn.setImageResource(if (isAlbumPlaying && isPlaying) R.drawable.baseline_pause_24 else R.drawable.play_arrow_24px)
+            btn.setImageResource(if (isActivePlaying) R.drawable.baseline_pause_24 else R.drawable.play_arrow_24px)
+            btn.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.apple_red))
         } else if (btn is Button) {
-            btn.text = if (isAlbumPlaying && isPlaying) "Pause" else "Play"
+            btn.text = if (isActivePlaying) "Pause" else "Play"
             btn.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                if (isAlbumPlaying && isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                if (isActivePlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
                 0, 0, 0
             )
         }
+        b.playAllLabel?.text = if (isActivePlaying) "Pause" else "Play"
 
         val isShuffle = player?.shuffleModeEnabled ?: false
-        val tintColor = if (isShuffle) ContextCompat.getColor(this, R.color.spotify_green) else ContextCompat.getColor(this, R.color.text_light)
-        b.shuffleBtn?.imageTintList = ColorStateList.valueOf(tintColor)
+        val redColor = ContextCompat.getColor(this, R.color.apple_red)
+        b.shuffleBtn?.imageTintList = ColorStateList.valueOf(redColor)
+        b.shufflePillContainer?.backgroundTintList = if (isShuffle) {
+            ColorStateList.valueOf(0x33FA2D48)
+        } else {
+            null
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        if (intent.extras != null && intent.extras!!
-                .getBoolean("createdByUser", false)
-        ) {
+        if (intent.getBooleanExtra("createdByUser", false)) {
             onUserCreatedFetch()
         }
         updatePlayerControlsState()
         binding?.recyclerView?.adapter?.notifyDataSetChanged()
         MiniPlayerHelper.onActivityResume(this)
+        MiniPlayerHelper.refreshBackdrop(this)
     }
 
     override fun onPause() {
@@ -535,7 +551,7 @@ class ListActivity : AppCompatActivity() {
                         val dynamicGradient = if (isNight) {
                             val topColor = adjustColorDarkness(primaryColor, 0.65f)
                             val centerColor = adjustColorDarkness(primaryColor, 0.20f)
-                            val bottomColor = Color.parseColor("#121212")
+                            val bottomColor = Color.BLACK
                             GradientDrawable(
                                 GradientDrawable.Orientation.TOP_BOTTOM,
                                 intArrayOf(topColor, centerColor, bottomColor)
@@ -551,6 +567,7 @@ class ListActivity : AppCompatActivity() {
                         }
 
                         b.main.background = dynamicGradient
+                        MiniPlayerHelper.refreshBackdrop(this@ListActivity)
                     }
                 }
 
@@ -720,56 +737,60 @@ class ListActivity : AppCompatActivity() {
         val sharedPreferenceManager: SharedPreferenceManager =
             SharedPreferenceManager.getInstance(this)
         val savedLibraries = sharedPreferenceManager.savedLibrariesData
-        if (savedLibraries == null || savedLibraries.lists.isNullOrEmpty()) finish()
+        if (savedLibraries == null || savedLibraries.lists.isNullOrEmpty()) {
+            finish()
+            return
+        }
         var library: Library? = null
         val targetId = albumItem?.id ?: intent.getStringExtra("id") ?: ""
-        if (savedLibraries != null) for (l in savedLibraries.lists ?: emptyList()) {
+        for (l in savedLibraries.lists ?: emptyList()) {
             if (l?.id == targetId) {
                 library = l
                 break
             }
         }
-        if (library == null) finish()
-        if (library != null) {
-            binding!!.albumTitle.text = library.name
-            binding!!.albumSubTitle.text = library.description
-            val playlistCover = library.songs?.firstOrNull { !it?.image.isNullOrBlank() && it?.image != "<shimmer>" }?.image
-                ?: library.image?.takeIf { it.isNotBlank() && it != "<shimmer>" }
-            if (!playlistCover.isNullOrBlank()) {
-                binding!!.albumCover.clearColorFilter()
-                loadArtworkAndApplyDynamicTheme(playlistCover)
-            } else if (library.id == "liked_songs") {
-                binding!!.albumCover.setImageResource(R.drawable.favorite_24px)
-                binding!!.albumCover.setColorFilter(resources.getColor(R.color.spotify_green, theme))
-            } else {
-                binding!!.albumCover.setImageResource(R.drawable.baseline_album_24)
-                binding!!.albumCover.clearColorFilter()
-            }
+        if (library == null) {
+            finish()
+            return
+        }
+        binding?.albumTitle?.text = library.name
+        binding?.albumSubTitle?.text = library.description
+        val playlistCover = library.songs?.firstOrNull { !it?.image.isNullOrBlank() && it?.image != "<shimmer>" }?.image
+            ?: library.image?.takeIf { it.isNotBlank() && it != "<shimmer>" }
+        if (!playlistCover.isNullOrBlank()) {
+            binding?.albumCover?.clearColorFilter()
+            loadArtworkAndApplyDynamicTheme(playlistCover)
+        } else if (library.id == "liked_songs") {
+            binding?.albumCover?.setImageResource(R.drawable.favorite_24px)
+            binding?.albumCover?.setColorFilter(resources.getColor(R.color.spotify_green, theme))
+        } else {
+            binding?.albumCover?.setImageResource(R.drawable.baseline_album_24)
+            binding?.albumCover?.clearColorFilter()
+        }
 
-            if (!library.name.isNullOrBlank()) {
-                SharedPreferenceManager.getInstance(this).addPlaylistToHistory(
-                    AlbumHistoryItem(
-                        id = library.id,
-                        title = library.name,
-                        subtitle = library.description ?: "Playlist",
-                        imageUrl = library.image
-                    )
-                )
-            }
-
-            val songs = library.songs ?: mutableListOf()
-            binding!!.recyclerView.setAdapter(
-                UserCreatedSongsListAdapter(
-                    songs.filterNotNull().toMutableList()
+        if (!library.name.isNullOrBlank()) {
+            SharedPreferenceManager.getInstance(this).addPlaylistToHistory(
+                AlbumHistoryItem(
+                    id = library.id,
+                    title = library.name,
+                    subtitle = library.description ?: "Playlist",
+                    imageUrl = library.image
                 )
             )
-            trackQueue.clear()
-            for (song in songs) {
-                if (song != null && !song.id.isNullOrBlank()) {
-                    trackQueue.add(song.id)
-                    val artist = song.description?.split("|")?.firstOrNull()?.trim() ?: ""
-                    loadedArtistMap[song.id] = artist
-                }
+        }
+
+        val songs = library.songs ?: mutableListOf()
+        binding?.recyclerView?.setAdapter(
+            UserCreatedSongsListAdapter(
+                songs.filterNotNull().toMutableList()
+            )
+        )
+        trackQueue.clear()
+        for (song in songs) {
+            if (song != null && !song.id.isNullOrBlank()) {
+                trackQueue.add(song.id)
+                val artist = song.description?.split("|")?.firstOrNull()?.trim() ?: ""
+                loadedArtistMap[song.id] = artist
             }
         }
     }

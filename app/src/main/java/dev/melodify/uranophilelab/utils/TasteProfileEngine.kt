@@ -938,7 +938,7 @@ object TasteProfileEngine {
         val dedupedByTrackKey = LinkedHashMap<String, MergedCandidate>()
         for (mc in mergedById.values) {
             val key = SongTextUtils.trackKey(songTitle(mc.song), primaryArtistName(mc.song))
-            val mapKey = key.ifBlank { mc.song.id!! }
+            val mapKey = key.ifBlank { mc.song.id ?: continue }
             val existing = dedupedByTrackKey[mapKey]
             if (existing == null) {
                 dedupedByTrackKey[mapKey] = mc
@@ -1387,7 +1387,7 @@ object TasteProfileEngine {
         val deduped = LinkedHashMap<String, MergedPopular>()
         for (mp in mergedById.values) {
             val key = SongTextUtils.trackKey(songTitle(mp.song), primaryArtistName(mp.song))
-            val mapKey = key.ifBlank { mp.song.id!! }
+            val mapKey = key.ifBlank { mp.song.id ?: continue }
             val existing = deduped[mapKey]
             if (existing == null) {
                 deduped[mapKey] = mp

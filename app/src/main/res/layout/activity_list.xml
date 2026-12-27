@@ -5,38 +5,38 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
     android:background="@drawable/bg_player_gradient"
+    android:fitsSystemWindows="true"
     tools:context=".activities.ListActivity">
 
-    <!-- Header Toolbar -->
+    <!-- Apple Music Top Toolbar: Red Back Arrow + Circular Translucent Actions -->
     <LinearLayout
         android:id="@+id/__toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingStart="@dimen/_12sdp"
-        android:paddingEnd="@dimen/_11sdp"
-        android:paddingTop="@dimen/_10sdp"
-        android:paddingBottom="@dimen/_6sdp"
         android:clipChildren="false"
         android:clipToPadding="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/_12sdp"
+        android:paddingTop="@dimen/_10sdp"
+        android:paddingEnd="@dimen/_14sdp"
+        android:paddingBottom="@dimen/_6sdp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
         <ImageView
-            android:layout_width="@dimen/_32sdp"
-            android:layout_height="@dimen/_32sdp"
+            android:layout_width="@dimen/_30sdp"
+            android:layout_height="@dimen/_30sdp"
             android:clickable="true"
+            android:contentDescription="back"
             android:focusable="true"
             android:foreground="?attr/selectableItemBackgroundBorderless"
             android:onClick="backPress"
             android:padding="@dimen/_4sdp"
             android:src="@drawable/round_arrow_back_24"
-            app:tint="@color/text_light"
-            android:contentDescription="back" />
+            app:tint="@color/apple_red" />
 
         <View
             android:layout_width="0dp"
@@ -44,29 +44,55 @@
             android:layout_weight="1" />
 
         <ImageView
-            android:id="@+id/share_icon"
-            android:layout_width="@dimen/_32sdp"
-            android:layout_height="@dimen/_32sdp"
+            android:id="@+id/download_btn"
+            android:layout_width="@dimen/_28sdp"
+            android:layout_height="@dimen/_28sdp"
+            android:layout_marginEnd="@dimen/_8sdp"
+            android:background="@drawable/bg_apple_action_circle"
             android:clickable="true"
+            android:contentDescription="Download"
             android:focusable="true"
-            android:foreground="?attr/selectableItemBackgroundBorderless"
             android:padding="@dimen/_5sdp"
+            android:src="@drawable/baseline_download_for_offline_24"
+            app:tint="@color/apple_red" />
+
+        <ImageView
+            android:id="@+id/add_to_library"
+            android:layout_width="@dimen/_28sdp"
+            android:layout_height="@dimen/_28sdp"
+            android:layout_marginEnd="@dimen/_8sdp"
+            android:background="@drawable/bg_apple_action_circle"
+            android:clickable="true"
+            android:contentDescription="@string/add_to_library"
+            android:focusable="true"
+            android:padding="@dimen/_5sdp"
+            android:src="@drawable/round_add_24"
+            app:tint="@color/apple_red" />
+
+        <ImageView
+            android:id="@+id/share_icon"
+            android:layout_width="@dimen/_28sdp"
+            android:layout_height="@dimen/_28sdp"
+            android:layout_marginEnd="@dimen/_8sdp"
+            android:background="@drawable/bg_apple_action_circle"
+            android:clickable="true"
+            android:contentDescription="@string/share"
+            android:focusable="true"
+            android:padding="@dimen/_6sdp"
             android:src="@drawable/share_24px"
-            app:tint="@color/text_light"
-            android:contentDescription="@string/share" />
+            app:tint="@color/apple_red" />
 
         <ImageView
             android:id="@+id/more_icon"
-            android:layout_width="@dimen/_32sdp"
-            android:layout_height="@dimen/_32sdp"
-            android:layout_marginStart="@dimen/_8sdp"
+            android:layout_width="@dimen/_28sdp"
+            android:layout_height="@dimen/_28sdp"
+            android:background="@drawable/bg_apple_action_circle"
             android:clickable="true"
+            android:contentDescription="@string/more_options"
             android:focusable="true"
-            android:foreground="?attr/selectableItemBackgroundBorderless"
             android:padding="@dimen/_5sdp"
-            android:src="@drawable/more_vert_24px"
-            app:tint="@color/text_light"
-            android:contentDescription="@string/more_options" />
+            android:src="@drawable/more_horiz_24px"
+            app:tint="@color/apple_red" />
 
     </LinearLayout>
 
@@ -74,182 +100,196 @@
         android:id="@+id/nestedScrollView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:fillViewport="true"
         android:clipChildren="false"
         android:clipToPadding="false"
+        android:fillViewport="true"
         android:overScrollMode="never"
         android:scrollbars="none"
         app:layout_behavior="@string/appbar_scrolling_view_behavior"
-        app:layout_constraintBottom_toTopOf="@+id/mini_player"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/__toolbar">
 
         <LinearLayout
+            android:id="@+id/list_content_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:clipChildren="false"
             android:clipToPadding="false"
             android:orientation="vertical"
-            android:paddingTop="@dimen/_8sdp">
+            android:paddingTop="@dimen/_6sdp"
+            android:paddingBottom="@dimen/_88sdp">
 
-            <!-- Album Cover Card -->
+            <!-- Centered Large Rounded-Square Artwork (Apple Music Album Header) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/albumCoverCard"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"
                 android:layout_marginTop="@dimen/_6sdp"
-                android:layout_marginBottom="@dimen/_14sdp"
-                android:layout_marginHorizontal="@dimen/_8sdp"
+                android:layout_marginBottom="@dimen/_16sdp"
                 android:stateListAnimator="@null"
-                app:cardBackgroundColor="@android:color/transparent"
-                app:cardCornerRadius="@dimen/_16sdp"
+                app:cardBackgroundColor="@color/home_surface_card"
+                app:cardCornerRadius="15dp"
                 app:cardElevation="@dimen/_12sdp"
                 app:cardMaxElevation="@dimen/_16sdp"
-                app:strokeWidth="1dp"
-                app:strokeColor="#25FFFFFF"
-                app:cardPreventCornerOverlap="false">
+                app:cardPreventCornerOverlap="false"
+                app:strokeColor="@color/home_card_stroke"
+                app:strokeWidth="0.75dp">
 
                 <ImageView
                     android:id="@+id/album_cover"
-                    android:layout_width="@dimen/_185sdp"
-                    android:layout_height="@dimen/_185sdp"
+                    android:layout_width="@dimen/_196sdp"
+                    android:layout_height="@dimen/_196sdp"
+                    android:contentDescription="@string/album_art"
                     android:scaleType="centerCrop"
-                    android:src="@drawable/baseline_album_24"
-                    android:contentDescription="@string/album_art" />
+                    android:src="@drawable/baseline_album_24" />
 
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Title & Subtitle -->
+            <!-- Centered Title & Apple Music Red Artist/Subtitle -->
             <TextView
                 android:id="@+id/albumTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingHorizontal="@dimen/_16sdp"
                 android:fontFamily="@font/avenir_next_bold"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:paddingHorizontal="@dimen/_20sdp"
                 android:text="Liked Songs"
                 android:textColor="@color/text_light"
-                android:textSize="@dimen/_22ssp" />
+                android:textSize="@dimen/_21ssp" />
 
             <TextView
                 android:id="@+id/albumSubTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingHorizontal="@dimen/_16sdp"
-                android:layout_marginTop="@dimen/_3sdp"
+                android:layout_marginTop="@dimen/_4sdp"
                 android:fontFamily="@font/avenir_next_regular"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:paddingHorizontal="@dimen/_20sdp"
                 android:text="Playlist"
-                android:textColor="@color/textSec"
-                android:textSize="@dimen/_12ssp" />
+                android:textColor="@color/apple_red"
+                android:textSize="@dimen/_14ssp" />
 
-            <!-- Controls Row: Add to library, Download, Share, Shuffle, Play All in a single row -->
+            <!-- Equal-Width Play & Shuffle Pill Buttons (Apple Music Clone Style) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/_12sdp"
-                android:paddingStart="@dimen/_11sdp"
-                android:paddingEnd="@dimen/_16sdp"
+                android:layout_marginTop="@dimen/_16sdp"
+                android:layout_marginBottom="@dimen/_10sdp"
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:paddingHorizontal="@dimen/_16sdp">
 
-                <!-- Add to Library Button -->
-                <ImageView
-                    android:id="@+id/add_to_library"
-                    android:layout_width="@dimen/_32sdp"
-                    android:layout_height="@dimen/_32sdp"
-                    android:layout_marginEnd="@dimen/_10sdp"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:foreground="?attr/selectableItemBackgroundBorderless"
-                    android:padding="@dimen/_5sdp"
-                    android:src="@drawable/round_add_24"
-                    app:tint="@color/text_light"
-                    android:contentDescription="@string/add_to_library" />
-
-                <!-- Download Button -->
-                <ImageView
-                    android:id="@+id/download_btn"
-                    android:layout_width="@dimen/_32sdp"
-                    android:layout_height="@dimen/_32sdp"
-                    android:layout_marginEnd="@dimen/_10sdp"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:foreground="?attr/selectableItemBackgroundBorderless"
-                    android:padding="@dimen/_5sdp"
-                    android:src="@drawable/baseline_download_for_offline_24"
-                    app:tint="@color/text_light"
-                    android:contentDescription="Download" />
-
-                <!-- Share Button -->
-                <ImageView
-                    android:id="@+id/share_btn"
-                    android:layout_width="@dimen/_32sdp"
-                    android:layout_height="@dimen/_32sdp"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:foreground="?attr/selectableItemBackgroundBorderless"
-                    android:padding="@dimen/_5sdp"
-                    android:src="@drawable/share_24px"
-                    app:tint="@color/text_light"
-                    android:contentDescription="@string/share" />
-
-                <View
-                    android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_weight="1" />
-
-                <!-- Shuffle Button -->
-                <ImageView
-                    android:id="@+id/shuffle_btn"
-                    android:layout_width="@dimen/_34sdp"
-                    android:layout_height="@dimen/_34sdp"
-                    android:layout_marginEnd="@dimen/_10sdp"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:foreground="?attr/selectableItemBackgroundBorderless"
-                    android:padding="@dimen/_6sdp"
-                    android:src="@drawable/shuffle_24px"
-                    app:tint="@color/text_light"
-                    android:contentDescription="Shuffle" />
-
-                <!-- Green Circular Play Button -->
+                <!-- Play Button Pill -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/playAllCard"
-                    android:layout_width="@dimen/_46sdp"
-                    android:layout_height="@dimen/_46sdp"
+                    android:layout_width="0dp"
+                    android:layout_height="@dimen/_40sdp"
+                    android:layout_marginEnd="@dimen/_6sdp"
+                    android:layout_weight="1"
                     android:clickable="true"
                     android:focusable="true"
                     android:foreground="?attr/selectableItemBackground"
                     android:stateListAnimator="@null"
-                    app:cardBackgroundColor="@color/spotify_green"
-                    app:cardCornerRadius="999dp"
-                    app:cardElevation="@dimen/_4sdp"
+                    app:cardBackgroundColor="@color/apple_surface_pill"
+                    app:cardCornerRadius="10dp"
+                    app:cardElevation="0dp"
                     app:strokeWidth="0dp">
 
-                    <ImageView
-                        android:id="@+id/playAllBtn"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:clickable="false"
-                        android:focusable="false"
-                        android:padding="@dimen/_11sdp"
-                        android:src="@drawable/play_arrow_24px"
-                        app:tint="@color/background_dark"
-                        android:contentDescription="@string/album_art" />
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/playAllBtn"
+                            android:layout_width="@dimen/_22sdp"
+                            android:layout_height="@dimen/_22sdp"
+                            android:clickable="false"
+                            android:contentDescription="Play"
+                            android:focusable="false"
+                            android:src="@drawable/play_arrow_24px"
+                            app:tint="@color/apple_red" />
+
+                        <TextView
+                            android:id="@+id/playAllLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/_4sdp"
+                            android:fontFamily="@font/avenir_next_bold"
+                            android:includeFontPadding="false"
+                            android:text="Play"
+                            android:textColor="@color/apple_red"
+                            android:textSize="@dimen/_13ssp" />
+
+                    </LinearLayout>
 
                 </com.google.android.material.card.MaterialCardView>
 
+                <!-- Shuffle Button Pill -->
+                <LinearLayout
+                    android:id="@+id/shuffle_pill_container"
+                    android:layout_width="0dp"
+                    android:layout_height="@dimen/_40sdp"
+                    android:layout_marginStart="@dimen/_6sdp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_apple_pill_button"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/shuffle_btn"
+                        android:layout_width="@dimen/_20sdp"
+                        android:layout_height="@dimen/_20sdp"
+                        android:clickable="true"
+                        android:contentDescription="Shuffle"
+                        android:focusable="true"
+                        android:src="@drawable/shuffle_24px"
+                        app:tint="@color/apple_red" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/_6sdp"
+                        android:fontFamily="@font/avenir_next_bold"
+                        android:includeFontPadding="false"
+                        android:text="Shuffle"
+                        android:textColor="@color/apple_red"
+                        android:textSize="@dimen/_13ssp" />
+
+                </LinearLayout>
+
+                <!-- Retain hidden share_btn for ViewBinding compatibility -->
+                <ImageView
+                    android:id="@+id/share_btn"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:contentDescription="@string/share"
+                    android:visibility="gone" />
+
             </LinearLayout>
+
+            <!-- Top hairline divider before tracklist -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0.5dp"
+                android:layout_marginHorizontal="@dimen/_16sdp"
+                android:layout_marginTop="@dimen/_6sdp"
+                android:alpha="0.55"
+                android:background="@color/apple_divider" />
 
             <!-- Songs RecyclerView -->
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/recycler_view"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/_8sdp"
                 android:overScrollMode="never"
                 android:scrollbars="none"
                 app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
@@ -264,10 +304,12 @@
     <include
         android:id="@+id/mini_player"
         layout="@layout/layout_mini_player"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/_14sdp"
+        android:layout_marginBottom="@dimen/_12sdp"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

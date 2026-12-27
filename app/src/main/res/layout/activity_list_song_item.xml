@@ -1,46 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:clickable="true"
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
-    android:clipChildren="false"
-    android:clipToPadding="false">
+    android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:paddingStart="@dimen/_14sdp"
+        android:paddingStart="@dimen/_16sdp"
+        android:paddingTop="@dimen/_8sdp"
         android:paddingEnd="@dimen/_12sdp"
-        android:paddingVertical="@dimen/_6sdp">
+        android:paddingBottom="@dimen/_8sdp">
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/coverCard"
-            android:layout_width="@dimen/_42sdp"
-            android:layout_height="@dimen/_42sdp"
-            android:layout_margin="@dimen/_2sdp"
+            android:layout_width="@dimen/_40sdp"
+            android:layout_height="@dimen/_40sdp"
             android:stateListAnimator="@null"
-            app:cardBackgroundColor="@android:color/transparent"
-            app:cardCornerRadius="@dimen/_8sdp"
-            app:cardElevation="@dimen/_2sdp"
-            app:strokeWidth="1dp"
-            app:strokeColor="#1FFFFFFF"
-            app:cardPreventCornerOverlap="false">
+            app:cardBackgroundColor="@color/home_surface_card"
+            app:cardCornerRadius="8dp"
+            app:cardElevation="0dp"
+            app:cardPreventCornerOverlap="false"
+            app:strokeColor="@color/home_card_stroke"
+            app:strokeWidth="0.5dp">
 
             <ImageView
                 android:id="@+id/coverImage"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:scaleType="centerCrop"
-                android:background="@color/spotify_dark_green"
-                android:contentDescription="Song Cover" />
+                android:background="@color/home_surface_card"
+                android:contentDescription="Song Cover"
+                android:scaleType="centerCrop" />
 
         </com.google.android.material.card.MaterialCardView>
 
@@ -49,32 +45,30 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical"
-            android:paddingHorizontal="@dimen/_10sdp">
+            android:paddingHorizontal="@dimen/_11sdp">
 
             <TextView
                 android:id="@+id/title"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:ellipsize="marquee"
-                android:marqueeRepeatLimit="marquee_forever"
+                android:ellipsize="end"
                 android:fontFamily="@font/avenir_next_bold"
-                android:scrollHorizontally="true"
-                android:singleLine="true"
+                android:includeFontPadding="false"
+                android:maxLines="1"
                 android:text="Song Name"
                 android:textColor="@color/text_light"
                 android:textSize="@dimen/_13ssp" />
 
             <TextView
                 android:id="@+id/artist"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/_2sdp"
-                android:ellipsize="marquee"
-                android:marqueeRepeatLimit="marquee_forever"
+                android:ellipsize="end"
                 android:fontFamily="@font/avenir_next_regular"
-                android:scrollHorizontally="true"
-                android:singleLine="true"
-                android:text="• Artist Name"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Artist Name"
                 android:textColor="@color/textSec"
                 android:textSize="@dimen/_10ssp" />
 
@@ -91,24 +85,33 @@
             android:id="@+id/favorite_item_icon"
             android:layout_width="@dimen/_18sdp"
             android:layout_height="@dimen/_18sdp"
-            android:src="@drawable/favorite_24px"
+            android:contentDescription="Favorite"
+            android:src="@drawable/star_24px"
             android:visibility="gone"
-            app:tint="@color/spotify_green"
-            android:contentDescription="Favorite" />
+            app:tint="@color/apple_red" />
 
         <ImageView
             android:id="@+id/more"
             android:layout_width="@dimen/_28sdp"
             android:layout_height="@dimen/_28sdp"
-            android:layout_marginStart="@dimen/_6sdp"
+            android:layout_marginStart="@dimen/_4sdp"
             android:clickable="true"
+            android:contentDescription="More options"
             android:focusable="true"
             android:foreground="?attr/selectableItemBackgroundBorderless"
             android:padding="@dimen/_4sdp"
-            android:src="@drawable/more_vert_24px"
-            app:tint="@color/text_light"
-            android:contentDescription="More options" />
+            android:src="@drawable/more_horiz_24px"
+            app:tint="@color/text_light" />
 
     </LinearLayout>
 
-</FrameLayout>
+    <!-- Thin indented Apple Music divider -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0.5dp"
+        android:layout_marginStart="@dimen/_67sdp"
+        android:layout_marginEnd="@dimen/_16sdp"
+        android:alpha="0.5"
+        android:background="@color/apple_divider" />
+
+</LinearLayout>

@@ -61,6 +61,10 @@ class ScrollTopBlurView @JvmOverloads constructor(
         }
     }
 
+    private val scrollChangeListener = NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->
+        updateForScroll(scrollY)
+    }
+
     init {
         alpha = 0f
         visibility = INVISIBLE
@@ -69,12 +73,11 @@ class ScrollTopBlurView @JvmOverloads constructor(
     }
 
     fun attachToScrollView(nestedScrollView: NestedScrollView, scrollableContent: View) {
+        this.scrollView?.setOnScrollChangeListener(null as NestedScrollView.OnScrollChangeListener?)
         this.scrollView = nestedScrollView
         this.contentView = scrollableContent
 
-        nestedScrollView.setOnScrollChangeListener { _, _, scrollY, _, _ ->
-            updateForScroll(scrollY)
-        }
+        nestedScrollView.setOnScrollChangeListener(scrollChangeListener)
         if (isAttachedToWindow) {
             nestedScrollView.viewTreeObserver.removeOnScrollChangedListener(treeScrollListener)
             nestedScrollView.viewTreeObserver.addOnScrollChangedListener(treeScrollListener)
@@ -84,6 +87,7 @@ class ScrollTopBlurView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        scrollView?.setOnScrollChangeListener(scrollChangeListener)
         scrollView?.viewTreeObserver?.let { vto ->
             vto.removeOnScrollChangedListener(treeScrollListener)
             vto.addOnScrollChangedListener(treeScrollListener)
@@ -91,6 +95,7 @@ class ScrollTopBlurView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        scrollView?.setOnScrollChangeListener(null as NestedScrollView.OnScrollChangeListener?)
         scrollView?.viewTreeObserver?.let { vto ->
             if (vto.isAlive) {
                 vto.removeOnScrollChangedListener(treeScrollListener)

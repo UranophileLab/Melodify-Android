@@ -6,9 +6,13 @@ import android.util.Log
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import dev.melodify.uranophilelab.R
 import dev.melodify.uranophilelab.adapters.SavedLibrariesAdapter
 import dev.melodify.uranophilelab.databinding.ActivitySavedLibrariesBinding
@@ -31,16 +35,26 @@ class SavedLibrariesActivity : AppCompatActivity() {
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri != null) {
-            try {
-                val sharedPreferenceManager = SharedPreferenceManager.getInstance(this)
-                val exportJson = LibraryBackupHelper.exportToJson(sharedPreferenceManager)
-                contentResolver.openOutputStream(uri)?.use { outputStream ->
-                    outputStream.write(exportJson.toByteArray())
+            lifecycleScope.launch(Dispatchers.IO) {
+                val result = runCatching {
+                    val sharedPreferenceManager = SharedPreferenceManager.getInstance(this@SavedLibrariesActivity)
+                    val exportJson = LibraryBackupHelper.exportToJson(sharedPreferenceManager)
+                    val stream = contentResolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("Unable to open output stream")
+                    stream.use { outputStream ->
+                        outputStream.write(exportJson.toByteArray())
+                    }
                 }
-                Snackbar.make(binding!!.getRoot(), "Library exported successfully", Snackbar.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Log.e("SavedLibrariesActivity", "Export failed", e)
-                Snackbar.make(binding!!.getRoot(), "Export failed: ${e.message}", Snackbar.LENGTH_SHORT).show()
+                withContext(Dispatchers.Main) {
+                    val root = binding?.getRoot() ?: return@withContext
+                    if (isFinishing || isDestroyed) return@withContext
+                    result.onSuccess {
+                        Snackbar.make(root, "Library exported successfully", Snackbar.LENGTH_SHORT).show()
+                    }.onFailure { e ->
+                        Log.e("SavedLibrariesActivity", "Export failed", e)
+                        Snackbar.make(root, "Export failed: ${e.message}", Snackbar.LENGTH_SHORT).show()
+                    }
+                }
             }
         }
     }
@@ -49,35 +63,50 @@ class SavedLibrariesActivity : AppCompatActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            try {
-                contentResolver.openInputStream(uri)?.use { inputStream ->
-                    val importJson = inputStream.bufferedReader().use { it.readText() }
-                    val sharedPreferenceManager = SharedPreferenceManager.getInstance(this)
-                    LibraryBackupHelper.importFromJson(importJson, sharedPreferenceManager)
-                    showData(sharedPreferenceManager)
-                    Snackbar.make(binding!!.getRoot(), "Library imported successfully", Snackbar.LENGTH_SHORT).show()
+            lifecycleScope.launch(Dispatchers.IO) {
+                val sharedPreferenceManager = SharedPreferenceManager.getInstance(this@SavedLibrariesActivity)
+                val result = runCatching {
+                    val stream = contentResolver.openInputStream(uri)
+                        ?: throw IllegalStateException("Unable to open input stream")
+                    stream.use { inputStream ->
+                        val importJson = inputStream.bufferedReader().use { it.readText() }
+                        LibraryBackupHelper.importFromJson(importJson, sharedPreferenceManager)
+                    }
                 }
-            } catch (e: Exception) {
-                Log.e("SavedLibrariesActivity", "Import failed", e)
-                Snackbar.make(binding!!.getRoot(), "Import failed: ${e.message}", Snackbar.LENGTH_SHORT).show()
+                withContext(Dispatchers.Main) {
+                    val root = binding?.getRoot() ?: return@withContext
+                    if (isFinishing || isDestroyed) return@withContext
+                    result.onSuccess {
+                        showData(sharedPreferenceManager)
+                        Snackbar.make(root, "Library imported successfully", Snackbar.LENGTH_SHORT).show()
+                    }.onFailure { e ->
+                        Log.e("SavedLibrariesActivity", "Import failed", e)
+                        Snackbar.make(root, "Import failed: ${e.message}", Snackbar.LENGTH_SHORT).show()
+                    }
+                }
             }
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivitySavedLibrariesBinding.inflate(layoutInflater)
-        setContentView(binding!!.getRoot())
+        val b = ActivitySavedLibrariesBinding.inflate(layoutInflater)
+        binding = b
+        setContentView(b.getRoot())
         MiniPlayerHelper.initMiniPlayer(this)
+        MiniPlayerHelper.attachBackdropView(this, b.recyclerView)
+        b.recyclerView.postDelayed({
+            if (!isFinishing && !isDestroyed) MiniPlayerHelper.refreshBackdrop(this)
+        }, 350L)
 
-        binding!!.recyclerView.setLayoutManager(LinearLayoutManager(this))
-        binding!!.recyclerView.attachSnapHelper()
+        b.recyclerView.setLayoutManager(LinearLayoutManager(this))
+        b.recyclerView.attachSnapHelper()
         OverScrollDecoratorHelper.setUpOverScroll(
-            binding!!.recyclerView,
+            b.recyclerView,
             OverScrollDecoratorHelper.ORIENTATION_VERTICAL
         )
 
-        binding!!.addNewLibrary.setOnClickListener(View.OnClickListener {
+        b.addNewLibrary.setOnClickListener(View.OnClickListener {
             val addNewLibraryBottomSheetBinding =
                 AddNewLibraryBottomSheetBinding.inflate(layoutInflater)
             val bottomSheetDialog = BottomSheetDialog(this, R.style.MyBottomSheetDialogTheme)
@@ -109,12 +138,13 @@ class SavedLibrariesActivity : AppCompatActivity() {
                 val sharedPreferenceManager: SharedPreferenceManager =
                     SharedPreferenceManager.getInstance(this)
                 sharedPreferenceManager.addLibraryToSavedLibraries(library)
-                Snackbar.make(
-                    binding!!.getRoot(),
-                    "Library added successfully",
-                    Snackbar.LENGTH_SHORT
-                ).show()
-
+                binding?.getRoot()?.let { root ->
+                    Snackbar.make(
+                        root,
+                        "Library added successfully",
+                        Snackbar.LENGTH_SHORT
+                    ).show()
+                }
 
                 bottomSheetDialog.dismiss()
                 showData(sharedPreferenceManager)
@@ -122,11 +152,11 @@ class SavedLibrariesActivity : AppCompatActivity() {
             bottomSheetDialog.show()
         })
 
-        binding?.importLibrary?.setOnClickListener {
+        b.importLibrary.setOnClickListener {
             importLauncher.launch(arrayOf("*/*"))
         }
 
-        binding?.exportLibrary?.setOnClickListener {
+        b.exportLibrary.setOnClickListener {
             exportLauncher.launch("saavn_library.json")
         }
 
@@ -146,12 +176,13 @@ class SavedLibrariesActivity : AppCompatActivity() {
             this
         )
     ) {
+        val b = binding ?: return
         sharedPreferenceManager.syncLikedSongsLibrary()
         val libs = sharedPreferenceManager.savedLibrariesData
         savedLibraries = libs
         val hasItems = libs?.lists?.any { it != null } == true
-        binding!!.emptyListTv.visibility = if (!hasItems) View.VISIBLE else View.GONE
-        if (libs != null) binding!!.recyclerView.setAdapter(
+        b.emptyListTv.visibility = if (!hasItems) View.VISIBLE else View.GONE
+        if (libs != null) b.recyclerView.setAdapter(
             SavedLibrariesAdapter(
                 libs.lists ?: mutableListOf()
             )
@@ -162,6 +193,7 @@ class SavedLibrariesActivity : AppCompatActivity() {
         super.onResume()
         showData()
         MiniPlayerHelper.onActivityResume(this)
+        MiniPlayerHelper.refreshBackdrop(this)
     }
 
     override fun onPause() {

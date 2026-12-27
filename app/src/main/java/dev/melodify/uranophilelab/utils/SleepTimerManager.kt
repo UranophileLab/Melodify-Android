@@ -5,7 +5,8 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.media3.common.Player
-import java.util.concurrent.CopyOnWriteArraySet
+import java.lang.ref.WeakReference
+import java.util.concurrent.CopyOnWriteArrayList
 
 object SleepTimerManager {
     interface SleepTimerListener {
@@ -15,7 +16,7 @@ object SleepTimerManager {
     }
 
     private val handler = Handler(Looper.getMainLooper())
-    private val listeners = CopyOnWriteArraySet<SleepTimerListener>()
+    private val listeners = CopyOnWriteArrayList<WeakReference<SleepTimerListener>>()
 
     var isTimerActive: Boolean = false
         private set
@@ -39,6 +40,10 @@ object SleepTimerManager {
                     triggerFinish()
                     return
                 }
+                if (player.duration > 0 && player.currentPosition >= 0) {
+                    remainingSeconds = ((player.duration - player.currentPosition) / 1000L).coerceAtLeast(0L)
+                    notifyTick(remainingSeconds)
+                }
                 handler.postDelayed(this, 1000)
                 return
             }
@@ -55,14 +60,15 @@ object SleepTimerManager {
     }
 
     fun addListener(listener: SleepTimerListener) {
-        listeners.add(listener)
+        listeners.removeAll { it.get() == null || it.get() === listener }
+        listeners.add(WeakReference(listener))
         if (isTimerActive) {
             listener.onTimerTick(remainingSeconds)
         }
     }
 
     fun removeListener(listener: SleepTimerListener) {
-        listeners.remove(listener)
+        listeners.removeAll { it.get() == null || it.get() === listener }
     }
 
     fun startTimer(context: Context?, minutes: Int) {
@@ -111,10 +117,15 @@ object SleepTimerManager {
         initialTrackIdAtStart = null
 
         if (wasActive) {
-            for (listener in listeners) {
-                try {
-                    listener.onTimerCancelled()
-                } catch (_: Exception) {}
+            for (ref in listeners) {
+                val listener = ref.get()
+                if (listener == null) {
+                    listeners.remove(ref)
+                } else {
+                    try {
+                        listener.onTimerCancelled()
+                    } catch (_: Exception) {}
+                }
             }
         }
     }
@@ -144,18 +155,28 @@ object SleepTimerManager {
             Toast.makeText(it, "Sleep timer completed. Playback paused.", Toast.LENGTH_LONG).show()
         }
 
-        for (listener in listeners) {
-            try {
-                listener.onTimerFinished()
-            } catch (_: Exception) {}
+        for (ref in listeners) {
+            val listener = ref.get()
+            if (listener == null) {
+                listeners.remove(ref)
+            } else {
+                try {
+                    listener.onTimerFinished()
+                } catch (_: Exception) {}
+            }
         }
     }
 
     private fun notifyTick(seconds: Long) {
-        for (listener in listeners) {
-            try {
-                listener.onTimerTick(seconds)
-            } catch (_: Exception) {}
+        for (ref in listeners) {
+            val listener = ref.get()
+            if (listener == null) {
+                listeners.remove(ref)
+            } else {
+                try {
+                    listener.onTimerTick(seconds)
+                } catch (_: Exception) {}
+            }
         }
     }
 

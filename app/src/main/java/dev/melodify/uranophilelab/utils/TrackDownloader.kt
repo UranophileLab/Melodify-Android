@@ -25,6 +25,8 @@ import java.net.URL
 
 object TrackDownloader {
     private const val TAG = "TrackDownloader"
+    private const val MAX_ARTWORK_BYTES = 5L * 1024L * 1024L
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     enum class DownloadFormat(
         val label: String,
@@ -49,33 +51,30 @@ object TrackDownloader {
         return name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim()
     }
 
-    fun isAlreadyDownloaded(title: String?): Boolean {
-        if (title.isNullOrBlank()) return false
-        val musicDir = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-            "Melodify"
-        )
-        if (!musicDir.exists()) return false
-        val safeTitle = sanitizeFilename(title)
-        return DownloadFormat.values().any { fmt ->
-            File(musicDir, "$safeTitle.${fmt.extension}").exists() ||
-            File(musicDir, "$title.${fmt.extension}").exists()
-        }
+    fun isAlreadyDownloaded(title: String?, songId: String? = null): Boolean {
+        return getDownloadedFile(title, songId) != null
     }
 
-    fun getDownloadedFile(title: String?): File? {
-        if (title.isNullOrBlank()) return null
+    fun getDownloadedFile(title: String?, songId: String? = null): File? {
+        if (title.isNullOrBlank() && songId.isNullOrBlank()) return null
         val musicDir = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
             "Melodify"
         )
         if (!musicDir.exists()) return null
         val safeTitle = sanitizeFilename(title)
+        val safeId = songId?.takeIf { it.isNotBlank() }?.let { sanitizeFilename(it) }
         for (fmt in DownloadFormat.values()) {
-            val f1 = File(musicDir, "$safeTitle.${fmt.extension}")
-            if (f1.exists() && f1.length() > 0) return f1
-            val f2 = File(musicDir, "$title.${fmt.extension}")
-            if (f2.exists() && f2.length() > 0) return f2
+            if (safeId != null) {
+                val idSpecific = File(musicDir, "${safeTitle}_${safeId}.${fmt.extension}")
+                if (idSpecific.exists() && idSpecific.length() > 0) return idSpecific
+            }
+            if (!title.isNullOrBlank()) {
+                val f1 = File(musicDir, "$safeTitle.${fmt.extension}")
+                if (f1.exists() && f1.length() > 0) return f1
+                val f2 = File(musicDir, "$title.${fmt.extension}")
+                if (f2.exists() && f2.length() > 0) return f2
+            }
         }
         return null
     }
@@ -147,7 +146,7 @@ object TrackDownloader {
                 }
 
                 val coverImage = if (tag != null) tag.firstArtwork?.binaryData else null
-                val bitmap = if (coverImage != null) decodeSampledBitmapFromByteArray(coverImage, 300, 300) else null
+                val bitmap = if (coverImage != null) decodeSampledBitmapFromByteArray(coverImage, 128, 128) else null
 
                 val downloadedTrack = DownloadedTrack(
                     file, title, artist, album, year, bitrate, trackLength, bitmap, trackUID
@@ -255,13 +254,17 @@ object TrackDownloader {
         format: DownloadFormat = DownloadFormat.M4A,
         listener: TrackDownloadListener
     ) {
+        val appContext = context.applicationContext
+        val currentSongUrl = MusicPlayerManager.SONG_URL
         val rawAudioUrl = MusicPlayerManager.getDownloadUrl(song.downloadUrl).takeIf { it.isNotBlank() }
             ?: song.downloadUrl?.lastOrNull { !it?.url.isNullOrBlank() }?.url
-            ?: if (song.id == MusicPlayerManager.MUSIC_ID && !MusicPlayerManager.SONG_URL.isNullOrBlank()) MusicPlayerManager.SONG_URL!! else ""
+            ?: if (song.id == MusicPlayerManager.MUSIC_ID && !currentSongUrl.isNullOrBlank()) currentSongUrl else ""
         val audioUrl = rawAudioUrl.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
         val imageUrl = (song.image?.lastOrNull()?.url ?: "").replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
-        val title = song.name() ?: ""
+        val title = song.name()
         val safeTitle = sanitizeFilename(title)
+        val safeId = song.id?.takeIf { it.isNotBlank() }?.let { sanitizeFilename(it) }
+        val fileBaseName = if (safeId != null) "${safeTitle}_${safeId}" else safeTitle
         val artist = song.artists?.primary?.firstOrNull()?.name() ?: ""
         val albumArtist = song.artists?.all?.mapNotNull { it?.name() }
             ?.joinToString(", ") ?: artist
@@ -269,19 +272,19 @@ object TrackDownloader {
         val duration = song.duration?.toInt() ?: -1
 
         if (audioUrl.isBlank()) {
-            Handler(Looper.getMainLooper()).post { listener.onError("Audio URL is unavailable") }
+            mainHandler.post { listener.onError("Audio URL is unavailable") }
             return
         }
 
         Thread {
-            Handler(Looper.getMainLooper()).post { listener.onStarted() }
+            mainHandler.post { listener.onStarted() }
             Log.d(TAG, "Downloading [${format.label}] and embedding metadata for: $title")
             val uniqueSuffix = System.nanoTime()
             var tempM4aFile: File? = null
             var artworkFile: File? = null
 
             try {
-                tempM4aFile = File(context.cacheDir, "${safeTitle}_${uniqueSuffix}_raw.mp4")
+                tempM4aFile = File(appContext.cacheDir, "${fileBaseName}_${uniqueSuffix}_raw.mp4")
                 downloadUrlToFile(audioUrl, tempM4aFile)
 
                 val plainLyrics: String? = song.lyrics?.lyrics()?.takeIf { it.isNotBlank() }
@@ -293,32 +296,47 @@ object TrackDownloader {
                 }.getOrNull()
                 val lyricsToEmbed: String? = lrcLyrics ?: plainLyrics
 
-                artworkFile = File(context.cacheDir, "${safeTitle}_${uniqueSuffix}_artwork.jpg")
-                if (imageUrl.isNotBlank()) {
+                val candidateArtwork = File(appContext.cacheDir, "${fileBaseName}_${uniqueSuffix}_artwork.jpg")
+                artworkFile = candidateArtwork
+                val artworkDownloaded = if (imageUrl.isNotBlank()) {
                     runCatching {
-                        downloadUrlToFile(imageUrl, artworkFile)
-                    }
+                        downloadUrlToFile(imageUrl, candidateArtwork)
+                    }.isSuccess
+                } else {
+                    false
                 }
 
                 embedTagsIntoM4a(
-                    context = context,
+                    context = appContext,
                     file = tempM4aFile,
                     title = title,
                     artist = artist,
                     albumArtist = albumArtist,
                     album = album,
                     song = song,
-                    artworkFile = artworkFile,
+                    artworkFile = if (artworkDownloaded) candidateArtwork else null,
                     lyrics = lyricsToEmbed
                 )
                 val taggedFile: File = tempM4aFile
 
-                val resolver = context.contentResolver
-                val values = getContentValues(safeTitle, title, artist, album, song.id, DownloadFormat.M4A)
+                val resolver = appContext.contentResolver
+                val displayFileName = "$fileBaseName.${DownloadFormat.M4A.extension}"
                 val audioCollection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
                     MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                 else MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
 
+                // Avoid MediaStore creating "Song (1).m4a" on re-download
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    runCatching {
+                        resolver.delete(
+                            audioCollection,
+                            "${MediaStore.Audio.Media.DISPLAY_NAME} = ? AND ${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?",
+                            arrayOf(displayFileName, "${Environment.DIRECTORY_MUSIC}/Melodify%")
+                        )
+                    }
+                }
+
+                val values = getContentValues(fileBaseName, title, artist, album, song.id, DownloadFormat.M4A)
                 val newUri = resolver.insert(audioCollection, values)
                     ?: throw Exception("Failed to insert into MediaStore")
 
@@ -329,17 +347,17 @@ object TrackDownloader {
                 }
 
                 taggedFile.delete()
-                artworkFile.delete()
+                candidateArtwork.delete()
 
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                    context.sendBroadcast(Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, newUri))
+                    appContext.sendBroadcast(Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, newUri))
                 }
 
                 Log.d(TAG, "✅ Downloaded and tagged [M4A]: $title")
-                Handler(Looper.getMainLooper()).post { listener.onFinished() }
+                mainHandler.post { listener.onFinished() }
             } catch (e: Exception) {
                 Log.e(TAG, "Error downloading track: ${e.message}", e)
-                Handler(Looper.getMainLooper()).post { listener.onError(e.message ?: "Unknown download error") }
+                mainHandler.post { listener.onError(e.message ?: "Unknown download error") }
             } finally {
                 tempM4aFile?.let { if (it.exists()) it.delete() }
                 artworkFile?.let { if (it.exists()) it.delete() }
@@ -376,7 +394,7 @@ object TrackDownloader {
         albumArtist: String,
         album: String,
         song: Song,
-        artworkFile: File,
+        artworkFile: File?,
         lyrics: String?
     ) {
         val audioFile = AudioFileIO.read(file)
@@ -393,7 +411,7 @@ object TrackDownloader {
         if (!song.id.isNullOrBlank()) {
             tag.setField(Mp4TagReverseDnsField("----", context.packageName, "TrackUID", song.id))
         }
-        if (artworkFile.exists()) {
+        if (artworkFile != null && artworkFile.exists() && artworkFile.length() in 1..MAX_ARTWORK_BYTES) {
             runCatching {
                 val artwork = org.jaudiotagger.tag.images.StandardArtwork().apply {
                     binaryData = artworkFile.readBytes()

@@ -4,24 +4,24 @@
     <color name="white">#FFFFFF</color>
     <color name="background">#000000</color>
     <color name="textMain">#FFFFFF</color>
-    <color name="textSec">#B3B3B3</color>
-    <color name="buttonBackground">#F43F5E</color>
-    <color name="dividerBackground">#222222</color>
-    <color name="green">#F43F5E</color>
-    <color name="red">#F43F5E</color>
+    <color name="textSec">#999999</color>
+    <color name="buttonBackground">#FA2D48</color>
+    <color name="dividerBackground">#505050</color>
+    <color name="green">#FA2D48</color>
+    <color name="red">#FA2D48</color>
 
-    <!-- Brand Red & Premium Colors -->
-    <color name="ocean_blue">#F43F5E</color>
-    <color name="cyan_accent">#F43F5E</color>
-    <color name="ocean_dark_blue">#212121</color>
-    <color name="spotify_green">#F43F5E</color>
+    <!-- Brand Apple Music Red & Premium Colors -->
+    <color name="ocean_blue">#FA2D48</color>
+    <color name="cyan_accent">#FA2D48</color>
+    <color name="ocean_dark_blue">#1F1F1F</color>
+    <color name="spotify_green">#FA2D48</color>
     <color name="spotify_black">#000000</color>
 
     <!-- Secondary colors -->
-    <color name="spotify_dark_green">#212121</color>
-    <color name="spotify_light_green">#F43F5E</color>
+    <color name="spotify_dark_green">#1F1F1F</color>
+    <color name="spotify_light_green">#FA2D48</color>
 
-    <color name="activity_main_cta_button">#F43F5E</color>
+    <color name="activity_main_cta_button">#FA2D48</color>
 
     <!-- Background colors -->
     <color name="background_dark">#000000</color>
@@ -30,54 +30,63 @@
     <!-- Text colors -->
     <color name="text_light">#FFFFFF</color>
     <color name="text_dark">#FFFFFF</color>
-    <color name="text_secondary_light">#B3B3B3</color>
-    <color name="text_secondary_dark">#B3B3B3</color>
-    <color name="player_playing_from_text">#80FFFFFF</color>
+    <color name="text_secondary_light">#999999</color>
+    <color name="text_secondary_dark">#999999</color>
+    <color name="player_playing_from_text">#99FFFFFF</color>
 
     <!-- Divider and accent colors -->
-    <color name="divider_light">#E0E0E0</color>
-    <color name="divider_dark">#222222</color>
+    <color name="divider_light">#E5E5EA</color>
+    <color name="divider_dark">#505050</color>
 
     <!-- Button colors -->
-    <color name="button_dark">#F43F5E</color>
-    <color name="button_light">#F43F5E</color>
-    <color name="light_blue_400">#F43F5E</color>
-    <color name="light_blue_600">#F43F5E</color>
-    <color name="gray_400">#B3B3B3</color>
-    <color name="gray_600">#757575</color>
+    <color name="button_dark">#FA2D48</color>
+    <color name="button_light">#FA2D48</color>
+    <color name="light_blue_400">#FA2D48</color>
+    <color name="light_blue_600">#FA2D48</color>
+    <color name="gray_400">#999999</color>
+    <color name="gray_600">#676767</color>
 
     <color name="widget_transparent_75">#BF0A0A0A</color>
 
-    <!-- True Liquid Glass colors (Dark theme — Apple Music iOS 26 style) -->
-    <color name="glass_nav_background">#D4181A1F</color>
-    <color name="glass_nav_stroke">#29FFFFFF</color>
-    <color name="glass_card_background">#CC1A1C21</color>
+    <!-- Apple Music Design Tokens (Dark theme — OLED black + signature red) -->
+    <color name="apple_red">#FA2D48</color>
+    <color name="apple_surface_pill">#554F4F4F</color>
+    <color name="apple_action_circle_bg">#554F4F4F</color>
+    <color name="apple_search_bg">#1F1F1F</color>
+    <color name="apple_divider">#505050</color>
+    <color name="apple_card_footer_start">#535353</color>
+    <color name="apple_card_footer_end">#242424</color>
+    <color name="apple_chevron">#BABABA</color>
+
+    <!-- True Liquid Glass colors (Dark theme) -->
+    <color name="glass_nav_background">#D9121212</color>
+    <color name="glass_nav_stroke">#26FFFFFF</color>
+    <color name="glass_card_background">#CC1A1A1A</color>
     <color name="glass_card_stroke">#1FFFFFFF</color>
-    <color name="glass_sheet_background">#E614161A</color>
-    <!-- Translucent specular smoked glass pill -->
-    <color name="glass_pill_background">#C41C1E24</color>
-    <color name="glass_pill_background_bottom">#B514161B</color>
-    <color name="glass_pill_stroke">#2EFFFFFF</color>
-    <color name="glass_pill_rim_highlight">#40FFFFFF</color>
-    <color name="glass_active_tab_fill">#2BFFFFFF</color>
-    <color name="glass_active_tab_stroke">#26FFFFFF</color>
+    <color name="glass_sheet_background">#E6141414</color>
+    <color name="glass_pill_background">#D0181818</color>
+    <color name="glass_pill_background_bottom">#C2101010</color>
+    <color name="glass_pill_stroke">#29FFFFFF</color>
+    <color name="glass_pill_rim_highlight">#33FFFFFF</color>
+    <color name="glass_active_tab_fill">#24FFFFFF</color>
+    <color name="glass_active_tab_stroke">#22FFFFFF</color>
     <color name="glass_text_primary">#FFFFFF</color>
-    <color name="glass_text_secondary">#B8BBC2</color>
+    <color name="glass_text_secondary">#999999</color>
     <color name="glass_icon_primary">#FFFFFF</color>
-    <color name="glass_icon_inactive">#D5D8DE</color>
+    <color name="glass_icon_inactive">#8E8E93</color>
 
     <!-- Editorial Home surface tokens (Dark theme) -->
-    <color name="home_surface_card">#17181C</color>
-    <color name="home_card_stroke">#1FFFFFFF</color>
-    <color name="home_header_icon_bg">#1F2127</color>
-    <color name="home_header_icon_stroke">#22FFFFFF</color>
-    <color name="home_chevron_tint">#8E8E93</color>
-    <color name="home_shimmer_surface">#1B1D22</color>
-    <color name="home_shimmer_block">#2B2E36</color>
-    <color name="home_hero_default_footer">#5A2E22</color>
+    <color name="home_surface_card">#1C1C1E</color>
+    <color name="home_card_stroke">#1AFFFFFF</color>
+    <color name="home_header_icon_bg">#1F1F1F</color>
+    <color name="home_header_icon_stroke">#1FFFFFFF</color>
+    <color name="home_chevron_tint">#BABABA</color>
+    <color name="home_shimmer_surface">#1C1C1E</color>
+    <color name="home_shimmer_block">#2C2C2E</color>
+    <color name="home_hero_default_footer">#535353</color>
 
     <!-- Seekbar track colors -->
-    <color name="seekbar_track_background">#33FFFFFF</color>
+    <color name="seekbar_track_background">#38FFFFFF</color>
     <color name="seekbar_secondary_progress">#66FFFFFF</color>
 
 </resources>

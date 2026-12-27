@@ -25,12 +25,13 @@ class LiquidGlassBackdropView @JvmOverloads constructor(
     defStyleAttr: Int = 0,
 ) : View(context, attrs, defStyleAttr) {
 
-    private var scrollView: NestedScrollView? = null
+    private var scrollTarget: View? = null
     private var contentView: View? = null
 
     private val baseBgColor: Int = ContextCompat.getColor(context, R.color.background)
     private val scrollLoc = IntArray(2)
     private val selfLoc = IntArray(2)
+    private val bgLoc = IntArray(2)
     private var blurNode: Any? = null
 
     private val treeScrollListener = ViewTreeObserver.OnScrollChangedListener {
@@ -54,11 +55,15 @@ class LiquidGlassBackdropView @JvmOverloads constructor(
         get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     val hasTarget: Boolean
-        get() = scrollView != null && contentView != null
+        get() = scrollTarget != null && contentView != null
 
     fun attachToScrollView(nestedScrollView: NestedScrollView, scrollableContent: View) {
+        attachToView(nestedScrollView, scrollableContent)
+    }
+
+    fun attachToView(scrollContainer: View, scrollableContent: View) {
         detachListeners()
-        this.scrollView = nestedScrollView
+        this.scrollTarget = scrollContainer
         this.contentView = scrollableContent
 
         if (isAttachedToWindow) {
@@ -74,7 +79,7 @@ class LiquidGlassBackdropView @JvmOverloads constructor(
     }
 
     private fun attachListeners() {
-        val sv = scrollView ?: return
+        val sv = scrollTarget ?: return
         val content = contentView ?: return
         sv.viewTreeObserver.removeOnScrollChangedListener(treeScrollListener)
         sv.viewTreeObserver.addOnScrollChangedListener(treeScrollListener)
@@ -83,7 +88,7 @@ class LiquidGlassBackdropView @JvmOverloads constructor(
     }
 
     private fun detachListeners() {
-        scrollView?.viewTreeObserver?.let { vto ->
+        scrollTarget?.viewTreeObserver?.let { vto ->
             if (vto.isAlive) {
                 vto.removeOnScrollChangedListener(treeScrollListener)
             }
@@ -111,7 +116,7 @@ class LiquidGlassBackdropView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         if (width <= 0 || height <= 0) return
-        val sv = scrollView ?: return
+        val sv = scrollTarget ?: return
         val content = contentView ?: return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated) {
@@ -122,7 +127,7 @@ class LiquidGlassBackdropView @JvmOverloads constructor(
     @RequiresApi(Build.VERSION_CODES.S)
     private fun drawRenderEffectBlur(
         canvas: Canvas,
-        sv: NestedScrollView,
+        sv: View,
         content: View,
     ) {
         try {
@@ -133,7 +138,7 @@ class LiquidGlassBackdropView @JvmOverloads constructor(
             val scale = 0.25f
             val scaledW = (width * scale).toInt().coerceAtLeast(1)
             val scaledH = (height * scale).toInt().coerceAtLeast(1)
-            val blurRadius = 6.5f
+            val blurRadius = 8.0f
 
             node.setPosition(0, 0, scaledW, scaledH)
             node.setRenderEffect(
@@ -142,12 +147,30 @@ class LiquidGlassBackdropView @JvmOverloads constructor(
 
             sv.getLocationInWindow(scrollLoc)
             getLocationInWindow(selfLoc)
-            val dx = (scrollLoc[0] - selfLoc[0] + content.left - sv.scrollX).toFloat()
-            val dy = (scrollLoc[1] - selfLoc[1] + content.top - sv.scrollY).toFloat()
+            val offsetX = if (sv === content) 0 else content.left
+            val offsetY = if (sv === content) 0 else content.top
+            val dx = (scrollLoc[0] - selfLoc[0] + offsetX - sv.scrollX).toFloat()
+            val dy = (scrollLoc[1] - selfLoc[1] + offsetY - sv.scrollY).toFloat()
 
             val recCanvas = node.beginRecording(scaledW, scaledH)
             recCanvas.drawColor(baseBgColor)
             recCanvas.scale(scale, scale)
+
+            // Draw the root container's background (e.g. dynamic album/playlist gradient) so the blur
+            // reflects both gradient surfaces and scrolled items instead of falling back to solid black.
+            val bgView = rootView?.findViewById<View>(R.id.main)
+            val bgDrawable = bgView?.background
+            if (bgView != null && bgDrawable != null) {
+                bgView.getLocationInWindow(bgLoc)
+                val saveBg = recCanvas.save()
+                recCanvas.translate(
+                    (bgLoc[0] - selfLoc[0]).toFloat(),
+                    (bgLoc[1] - selfLoc[1]).toFloat(),
+                )
+                bgDrawable.draw(recCanvas)
+                recCanvas.restoreToCount(saveBg)
+            }
+
             recCanvas.translate(dx, dy)
             content.draw(recCanvas)
             node.endRecording()

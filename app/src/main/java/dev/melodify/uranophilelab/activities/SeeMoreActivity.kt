@@ -23,14 +23,20 @@ class SeeMoreActivity : AppCompatActivity() {
     private var currentPage = 0
     private var isLoading = false
     private var hasMoreItems = true
+    private var paginate: Paginate? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivitySeeMoreBinding.inflate(layoutInflater)
-        setContentView(binding!!.root)
+        val b = ActivitySeeMoreBinding.inflate(layoutInflater)
+        binding = b
+        setContentView(b.root)
         MiniPlayerHelper.initMiniPlayer(this)
+        MiniPlayerHelper.attachBackdropView(this, b.recyclerView)
+        b.recyclerView.postDelayed({
+            if (!isFinishing && !isDestroyed) MiniPlayerHelper.refreshBackdrop(this)
+        }, 350L)
 
-        binding!!.recyclerView.layoutManager = LinearLayoutManager(this)
+        b.recyclerView.layoutManager = LinearLayoutManager(this)
 
         // Set adapter before Paginate initialization to avoid "Adapter needs to be set!" exception
         showData()
@@ -50,24 +56,29 @@ class SeeMoreActivity : AppCompatActivity() {
             }
         }
 
-        Paginate.with(binding!!.recyclerView, callbacks)
-            .setLoadingTriggerThreshold(2)
-            .addLoadingListItem(true)
-            .build()
+        if (!isFinishing && !isDestroyed) {
+            paginate = Paginate.with(b.recyclerView, callbacks)
+                .setLoadingTriggerThreshold(2)
+                .addLoadingListItem(true)
+                .build()
+        }
     }
 
     private fun showData() {
+        val b = binding ?: return
         val extras = intent.extras ?: run {
             finish()
             return
         }
 
-        binding!!.toolbarText.text = extras.getString("artist_name")
+        b.toolbarText.text = extras.getString("artist_name")
         artistId = extras.getString("id")
         val type = extras.getString("type", ActivitySeeMoreListAdapter.Mode.TOP_SONGS.name)
-        mode = ActivitySeeMoreListAdapter.Mode.valueOf(type!!)
+        mode = runCatching {
+            ActivitySeeMoreListAdapter.Mode.valueOf(type.orEmpty())
+        }.getOrDefault(ActivitySeeMoreListAdapter.Mode.TOP_SONGS)
 
-        binding!!.recyclerView.adapter = if (mode == ActivitySeeMoreListAdapter.Mode.TOP_SONGS) {
+        b.recyclerView.adapter = if (mode == ActivitySeeMoreListAdapter.Mode.TOP_SONGS) {
             activitySeeMoreListAdapter
         } else {
             activitySeeMoreAlbumListAdapter
@@ -104,7 +115,7 @@ class SeeMoreActivity : AppCompatActivity() {
                             val artistAllSongs = Gson().fromJson(response, ArtistAllSongs::class.java)
                             if (artistAllSongs?.success != true) {
                                 hasMoreItems = false
-                                finish()
+                                Toast.makeText(this@SeeMoreActivity, "Failed to load songs", Toast.LENGTH_SHORT).show()
                                 return
                             }
                             val data = artistAllSongs.data ?: run {
@@ -143,7 +154,7 @@ class SeeMoreActivity : AppCompatActivity() {
                         val artistAllAlbum = Gson().fromJson(response, ArtistAllAlbum::class.java)
                         if (artistAllAlbum?.success != true) {
                             hasMoreItems = false
-                            finish()
+                            Toast.makeText(this@SeeMoreActivity, "Failed to load albums", Toast.LENGTH_SHORT).show()
                             return
                         }
                         val data = artistAllAlbum.data ?: run {
@@ -258,6 +269,7 @@ class SeeMoreActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         MiniPlayerHelper.onActivityResume(this)
+        MiniPlayerHelper.refreshBackdrop(this)
     }
 
     override fun onPause() {
@@ -266,6 +278,8 @@ class SeeMoreActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        paginate?.unbind()
+        paginate = null
         super.onDestroy()
         binding = null
     }

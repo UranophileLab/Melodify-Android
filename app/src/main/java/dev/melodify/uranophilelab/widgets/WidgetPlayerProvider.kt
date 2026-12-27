@@ -112,7 +112,7 @@ class WidgetPlayerProvider : AppWidgetProvider() {
                 if (oldTarget != null) {
                     try { Glide.with(context.applicationContext).clear(oldTarget) } catch (_: Exception) {}
                 }
-                val target = object : CustomTarget<Bitmap>() {
+                val target = object : CustomTarget<Bitmap>(256, 256) {
                     override fun onResourceReady(bitmap: Bitmap, transition: Transition<in Bitmap>?) {
                         widgetTargets.remove(appWidgetId)
                         views.setImageViewBitmap(R.id.widget_album_art, bitmap)
@@ -126,7 +126,11 @@ class WidgetPlayerProvider : AppWidgetProvider() {
                     override fun onLoadCleared(placeholder: Drawable?) {}
                 }
                 widgetTargets[appWidgetId] = target
-                Glide.with(context.applicationContext).asBitmap().load(imageUrl).into(target)
+                Glide.with(context.applicationContext)
+                    .asBitmap()
+                    .load(imageUrl)
+                    .override(256, 256)
+                    .into(target)
             } else {
                 val oldTarget = widgetTargets.remove(appWidgetId)
                 if (oldTarget != null) {
@@ -138,12 +142,17 @@ class WidgetPlayerProvider : AppWidgetProvider() {
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
 
-        private val widgetTargets = HashMap<Int, CustomTarget<Bitmap>>()
+        private val widgetTargets = java.util.concurrent.ConcurrentHashMap<Int, CustomTarget<Bitmap>>()
 
         private fun getPendingSelfIntent(context: Context, action: String): PendingIntent {
             val intent = Intent(context, WidgetControlReceiver::class.java)
             intent.action = action
-            return PendingIntent.getBroadcast(context, action.hashCode(), intent, PendingIntent.FLAG_IMMUTABLE)
+            return PendingIntent.getBroadcast(
+                context,
+                action.hashCode(),
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
         }
     }
 }

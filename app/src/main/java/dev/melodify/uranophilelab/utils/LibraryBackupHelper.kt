@@ -151,7 +151,7 @@ object LibraryBackupHelper {
                 mergedLists.add(importedLib)
                 importedLibrariesCount++
             } else if (importedLib.isCreatedByUser) {
-                val existing = mergedLists[existingIdx]!!
+                val existing = mergedLists.getOrNull(existingIdx) ?: return@forEach
                 val existingSongs = ArrayList(existing.songs?.filterNotNull() ?: emptyList<Library.Songs?>())
                 val seenSongIds = existingSongs
                     .mapNotNull { it?.id?.trim()?.takeIf { id -> id.isNotBlank() } }

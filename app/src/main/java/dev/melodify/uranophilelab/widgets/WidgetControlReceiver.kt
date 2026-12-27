@@ -10,9 +10,9 @@ import dev.melodify.uranophilelab.utils.MusicPlayerManager
 import dev.melodify.uranophilelab.utils.SharedPreferenceManager
 
 class WidgetControlReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context?, intent: Intent) {
+    override fun onReceive(context: Context?, intent: Intent?) {
         val ctx = context ?: return
-        val action = intent.action ?: return
+        val action = intent?.action ?: return
 
         if (MusicPlayerManager.MUSIC_ID.isNullOrEmpty()) {
             val lastTrack = SharedPreferenceManager.getInstance(ctx).songHistory.firstOrNull()

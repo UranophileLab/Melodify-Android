@@ -3,6 +3,7 @@ package dev.melodify.uranophilelab.dialogs
 import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -58,7 +59,7 @@ class EqualizerBottomSheetDialog(context: Context) :
         )
 
         for (i in sliderIds.indices) {
-            val slider = view.findViewById<EqBandSliderView>(sliderIds[i])
+            val slider = view.findViewById<EqBandSliderView>(sliderIds[i]) ?: continue
             slider.bandIndex = i
             slider.onGainChangedListener = { bandIdx, gainDb ->
                 EqualizerManager.setBandGain(bandIdx, gainDb)
@@ -105,7 +106,14 @@ class EqualizerBottomSheetDialog(context: Context) :
     }
 
     override fun onEqualizerStateChanged(enabled: Boolean, presetId: String?, gains: FloatArray) {
-        updateUI(enabled, presetId, gains)
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            if (isShowing) updateUI(enabled, presetId, gains)
+        } else {
+            val snapshot = gains.copyOf()
+            window?.decorView?.post {
+                if (isShowing) updateUI(enabled, presetId, snapshot)
+            }
+        }
     }
 
     private fun updateSlidersEnabled(enabled: Boolean) {
@@ -129,7 +137,7 @@ class EqualizerBottomSheetDialog(context: Context) :
         }
 
         // Live curve update
-        liveCurveOverlay?.setGains(gains, isSelected = enabled, accentColor = Color.parseColor("#F43F5E"))
+        liveCurveOverlay?.setGains(gains, isSelected = enabled, accentColor = Color.parseColor("#FA2D48"))
 
         // Reset button state (dimmed when flat)
         val isFlat = gains.all { abs(it) < 0.05f }
@@ -141,7 +149,7 @@ class EqualizerBottomSheetDialog(context: Context) :
         val statusText = if (enabled) "Active: $activeName" else "Disabled"
         eqSubtitle?.text = statusText
         eqSubtitle?.setTextColor(
-            if (enabled) Color.parseColor("#F43F5E")
+            if (enabled) Color.parseColor("#FA2D48")
             else ContextCompat.getColor(context, R.color.textSec)
         )
 
@@ -243,14 +251,14 @@ class EqualizerBottomSheetDialog(context: Context) :
 
             holder.presetNameText.text = preset.name
             holder.presetNameText.setTextColor(
-                if (isSelected) Color.parseColor("#F43F5E")
+                if (isSelected) Color.parseColor("#FA2D48")
                 else ContextCompat.getColor(ctx, R.color.textMain)
             )
 
             holder.eqCurveView.setGains(
                 preset.gains,
                 isSelected = isSelected,
-                accentColor = Color.parseColor("#F43F5E")
+                accentColor = Color.parseColor("#FA2D48")
             )
 
             val surfaceColor = ContextCompat.getColor(ctx, R.color.glass_card_background)
@@ -259,7 +267,7 @@ class EqualizerBottomSheetDialog(context: Context) :
             )
 
             holder.cardContainer.strokeColor =
-                if (isSelected) Color.parseColor("#F43F5E")
+                if (isSelected) Color.parseColor("#FA2D48")
                 else ContextCompat.getColor(ctx, R.color.dividerBackground)
             val strokePx = (if (isSelected) 1.5f else 1f) * ctx.resources.displayMetrics.density
             holder.cardContainer.strokeWidth = strokePx.toInt().coerceAtLeast(1)

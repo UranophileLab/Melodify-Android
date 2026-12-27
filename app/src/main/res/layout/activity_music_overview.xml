@@ -5,36 +5,49 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
     android:background="@drawable/bg_player_gradient"
+    android:fitsSystemWindows="true"
     tools:context=".activities.MusicOverviewActivity">
+
+    <!-- Apple Music Sheet Grabber Handle -->
+    <View
+        android:id="@+id/drag_handle"
+        android:layout_width="@dimen/_34sdp"
+        android:layout_height="4dp"
+        android:layout_marginTop="@dimen/_8sdp"
+        android:alpha="0.45"
+        android:background="@drawable/bg_apple_pill_button"
+        android:backgroundTint="@color/text_light"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
 
     <!-- Top Toolbar with Collapse and Options -->
     <LinearLayout
         android:id="@+id/__toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
         android:gravity="center_vertical"
+        android:orientation="horizontal"
         android:paddingHorizontal="@dimen/_16sdp"
-        android:paddingTop="@dimen/_12sdp"
-        android:paddingBottom="@dimen/_8sdp"
+        android:paddingTop="@dimen/_6sdp"
+        android:paddingBottom="@dimen/_6sdp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
+        app:layout_constraintTop_toBottomOf="@id/drag_handle">
 
         <ImageView
             android:id="@+id/collapse_icon"
-            android:layout_width="@dimen/_32sdp"
-            android:layout_height="@dimen/_32sdp"
-            android:layout_marginStart="-6dp"
+            android:layout_width="@dimen/_30sdp"
+            android:layout_height="@dimen/_30sdp"
+            android:layout_marginStart="-4dp"
+            android:background="@drawable/bg_apple_action_circle"
             android:clickable="true"
+            android:contentDescription="Collapse"
             android:focusable="true"
-            android:foreground="?attr/selectableItemBackgroundBorderless"
             android:padding="@dimen/_4sdp"
             android:src="@drawable/round_keyboard_arrow_down_24"
-            app:tint="@color/text_light"
-            android:contentDescription="Collapse" />
+            app:tint="@color/text_light" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -47,23 +60,23 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFamily="@font/avenir_next_bold"
+                android:letterSpacing="0.1"
                 android:text="PLAYING FROM"
                 android:textAllCaps="true"
-                android:fontFamily="@font/avenir_next_bold"
                 android:textColor="@color/player_playing_from_text"
-                android:textSize="@dimen/_7ssp"
-                android:letterSpacing="0.1" />
+                android:textSize="@dimen/_7ssp" />
 
             <TextView
                 android:id="@+id/header_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:singleLine="true"
                 android:ellipsize="marquee"
+                android:fontFamily="@font/avenir_next_bold"
                 android:marqueeRepeatLimit="marquee_forever"
                 android:scrollHorizontally="true"
+                android:singleLine="true"
                 android:text="@string/app_name"
-                android:fontFamily="@font/avenir_next_bold"
                 android:textColor="@color/text_light"
                 android:textSize="@dimen/_10ssp" />
 
@@ -71,16 +84,16 @@
 
         <ImageView
             android:id="@+id/more_icon"
-            android:layout_width="@dimen/_32sdp"
-            android:layout_height="@dimen/_32sdp"
-            android:layout_marginEnd="-6dp"
+            android:layout_width="@dimen/_30sdp"
+            android:layout_height="@dimen/_30sdp"
+            android:layout_marginEnd="-4dp"
+            android:background="@drawable/bg_apple_action_circle"
             android:clickable="true"
+            android:contentDescription="@string/more_options"
             android:focusable="true"
-            android:foreground="?attr/selectableItemBackgroundBorderless"
-            android:padding="@dimen/_5sdp"
-            android:src="@drawable/more_vert_24px"
-            app:tint="@color/text_light"
-            android:contentDescription="@string/more_options" />
+            android:padding="@dimen/_6sdp"
+            android:src="@drawable/more_horiz_24px"
+            app:tint="@color/text_light" />
 
     </LinearLayout>
 
@@ -89,8 +102,8 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:orientation="vertical"
-        android:paddingHorizontal="@dimen/_16sdp"
-        android:paddingBottom="@dimen/_14sdp"
+        android:paddingHorizontal="@dimen/_20sdp"
+        android:paddingBottom="@dimen/_16sdp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -102,34 +115,34 @@
             android:id="@+id/coverArtFrame"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1.3"
-            android:layout_gravity="center">
+            android:layout_gravity="center"
+            android:layout_weight="1.35">
 
-            <!-- Square Artwork Card with Rounded Corners & Subtle Outline -->
+            <!-- Crisp 12dp Rounded Square Artwork Card (Apple Music Clone style) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/coverImageCard"
                 android:layout_width="0dp"
                 android:layout_height="0dp"
-                app:cardBackgroundColor="@android:color/transparent"
-                app:cardCornerRadius="@dimen/_20sdp"
-                app:cardElevation="@dimen/_16sdp"
+                app:cardBackgroundColor="@color/home_surface_card"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="@dimen/_18sdp"
                 app:cardMaxElevation="@dimen/_24sdp"
-                app:strokeWidth="1.2dp"
-                app:strokeColor="#2EFFFFFF"
                 app:cardPreventCornerOverlap="false"
-                app:layout_constraintDimensionRatio="1:1"
                 app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintDimensionRatio="1:1"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent">
+                app:layout_constraintTop_toTopOf="parent"
+                app:strokeColor="#1FFFFFFF"
+                app:strokeWidth="0.75dp">
 
                 <ImageView
                     android:id="@+id/coverImage"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:scaleType="centerCrop"
-                    android:background="@color/spotify_dark_green"
-                    android:contentDescription="@string/album_art" />
+                    android:background="@color/home_surface_card"
+                    android:contentDescription="@string/album_art"
+                    android:scaleType="centerCrop" />
 
             </com.google.android.material.card.MaterialCardView>
 
@@ -150,17 +163,16 @@
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
-        <!-- Spacer -->
         <View
             android:layout_width="match_parent"
-            android:layout_height="@dimen/_12sdp" />
+            android:layout_height="@dimen/_18sdp" />
 
-        <!-- Song Title & Artist Details + Favorite/Add Button -->
+        <!-- Song Title & Artist Details + Circular Favorite Button -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -180,15 +192,16 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:ellipsize="marquee"
-                        android:marqueeRepeatLimit="marquee_forever"
-                        android:fontFamily="@font/avenir_next_bold"
-                        android:scrollHorizontally="true"
-                        android:singleLine="true"
                         android:focusable="true"
                         android:focusableInTouchMode="true"
+                        android:fontFamily="@font/avenir_next_bold"
+                        android:includeFontPadding="false"
+                        android:marqueeRepeatLimit="marquee_forever"
+                        android:scrollHorizontally="true"
+                        android:singleLine="true"
                         android:text="loading..."
                         android:textColor="@color/text_light"
-                        android:textSize="@dimen/_20ssp" />
+                        android:textSize="@dimen/_18ssp" />
 
                     <dev.melodify.uranophilelab.utils.customview.AnimatedEqualizerView
                         android:id="@+id/now_playing_equalizer"
@@ -206,39 +219,39 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/_3sdp"
                     android:ellipsize="marquee"
-                    android:marqueeRepeatLimit="marquee_forever"
-                    android:fontFamily="@font/avenir_next_regular"
-                    android:scrollHorizontally="true"
-                    android:singleLine="true"
                     android:focusable="true"
                     android:focusableInTouchMode="true"
+                    android:fontFamily="@font/avenir_next_regular"
+                    android:includeFontPadding="false"
+                    android:marqueeRepeatLimit="marquee_forever"
+                    android:scrollHorizontally="true"
+                    android:singleLine="true"
                     android:text="loading......."
                     android:textColor="@color/textSec"
-                    android:textSize="@dimen/_12ssp" />
+                    android:textSize="@dimen/_13ssp" />
 
             </LinearLayout>
 
             <ImageView
                 android:id="@+id/favorite_icon"
-                android:layout_width="@dimen/_34sdp"
-                android:layout_height="@dimen/_34sdp"
+                android:layout_width="@dimen/_30sdp"
+                android:layout_height="@dimen/_30sdp"
                 android:layout_marginStart="@dimen/_10sdp"
+                android:background="@drawable/bg_apple_action_circle"
                 android:clickable="true"
+                android:contentDescription="@string/favorite_or_add"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackgroundBorderless"
-                android:padding="@dimen/_3sdp"
+                android:padding="@dimen/_6sdp"
                 android:src="@drawable/ic_circle_add"
-                app:tint="@color/text_light"
-                android:contentDescription="@string/favorite_or_add" />
+                app:tint="@color/text_light" />
 
         </LinearLayout>
 
-        <!-- Spacer -->
         <View
             android:layout_width="match_parent"
-            android:layout_height="@dimen/_10sdp" />
+            android:layout_height="@dimen/_12sdp" />
 
-        <!-- Seekbar & Timers Container -->
+        <!-- Thick Sleek Apple Music Scrub Bar & Bold Timers -->
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/seekbarContainer"
             android:layout_width="match_parent"
@@ -248,13 +261,14 @@
                 android:id="@+id/seekbar"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:maxHeight="4dp"
+                android:maxHeight="6dp"
+                android:minHeight="6dp"
                 android:paddingStart="0dp"
                 android:paddingEnd="0dp"
-                android:thumbOffset="0dp"
-                android:splitTrack="false"
                 android:progressDrawable="@drawable/custom_seekbar_progress"
+                android:splitTrack="false"
                 android:thumb="@drawable/custom_seekbar_thumb"
+                android:thumbOffset="0dp"
                 android:thumbTint="@color/text_light"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
@@ -264,12 +278,11 @@
                 android:id="@+id/elapsedDuration"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="0dp"
-                android:layout_marginTop="@dimen/_4sdp"
-                android:fontFamily="@font/avenir_next_regular"
+                android:layout_marginTop="@dimen/_6sdp"
+                android:fontFamily="@font/avenir_next_bold"
                 android:text="0:00"
                 android:textColor="@color/textSec"
-                android:textSize="@dimen/_9ssp"
+                android:textSize="@dimen/_10ssp"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/seekbar" />
 
@@ -277,65 +290,63 @@
                 android:id="@+id/totalDuration"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="0dp"
-                android:layout_marginTop="@dimen/_4sdp"
-                android:fontFamily="@font/avenir_next_regular"
+                android:layout_marginTop="@dimen/_6sdp"
+                android:fontFamily="@font/avenir_next_bold"
                 android:text="0:00"
                 android:textColor="@color/textSec"
-                android:textSize="@dimen/_9ssp"
+                android:textSize="@dimen/_10ssp"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/seekbar" />
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
-        <!-- Spacer -->
         <View
             android:layout_width="match_parent"
-            android:layout_height="@dimen/_8sdp" />
+            android:layout_height="@dimen/_14sdp" />
 
-        <!-- Playback Controls Row -->
+        <!-- Big Clean Borderless Apple Music Transport Controls -->
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
             <ImageView
                 android:id="@+id/shuffle_icon"
-                android:layout_width="@dimen/_34sdp"
-                android:layout_height="@dimen/_34sdp"
-                android:layout_marginStart="-5dp"
+                android:layout_width="@dimen/_32sdp"
+                android:layout_height="@dimen/_32sdp"
                 android:clickable="true"
+                android:contentDescription="Shuffle"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:padding="@dimen/_6sdp"
                 android:src="@drawable/shuffle_24px"
-                app:tint="@color/text_light"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
+                app:layout_constraintTop_toTopOf="parent"
+                app:tint="@color/text_light" />
 
             <ImageView
                 android:id="@+id/prevIcon"
-                android:layout_width="@dimen/_36sdp"
-                android:layout_height="@dimen/_36sdp"
+                android:layout_width="@dimen/_46sdp"
+                android:layout_height="@dimen/_46sdp"
                 android:clickable="true"
+                android:contentDescription="Previous"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
-                android:padding="@dimen/_5sdp"
+                android:padding="@dimen/_6sdp"
                 android:src="@drawable/skip_previous_24px"
-                app:tint="@color/text_light"
                 app:layout_constraintBottom_toBottomOf="@id/__play_pause_icon_bg"
                 app:layout_constraintEnd_toStartOf="@id/__play_pause_icon_bg"
                 app:layout_constraintStart_toEndOf="@id/shuffle_icon"
-                app:layout_constraintTop_toTopOf="@id/__play_pause_icon_bg" />
+                app:layout_constraintTop_toTopOf="@id/__play_pause_icon_bg"
+                app:tint="@color/text_light" />
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/__play_pause_icon_bg"
-                android:layout_width="@dimen/_56sdp"
-                android:layout_height="@dimen/_56sdp"
-                app:cardBackgroundColor="@color/text_light"
+                android:layout_width="@dimen/_62sdp"
+                android:layout_height="@dimen/_62sdp"
+                app:cardBackgroundColor="@android:color/transparent"
                 app:cardCornerRadius="999dp"
-                app:cardElevation="@dimen/_6sdp"
-                app:cardMaxElevation="@dimen/_8sdp"
+                app:cardElevation="0dp"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
@@ -347,70 +358,71 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:clickable="true"
+                    android:contentDescription="Play/Pause"
                     android:focusable="true"
                     android:foreground="?attr/selectableItemBackgroundBorderless"
-                    android:padding="@dimen/_11sdp"
+                    android:padding="@dimen/_6sdp"
                     android:src="@drawable/play_arrow_24px"
-                    app:tint="@color/background" />
+                    app:tint="@color/text_light" />
 
             </com.google.android.material.card.MaterialCardView>
 
             <ImageView
                 android:id="@+id/nextIcon"
-                android:layout_width="@dimen/_36sdp"
-                android:layout_height="@dimen/_36sdp"
+                android:layout_width="@dimen/_46sdp"
+                android:layout_height="@dimen/_46sdp"
                 android:clickable="true"
+                android:contentDescription="Next"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
-                android:padding="@dimen/_5sdp"
+                android:padding="@dimen/_6sdp"
                 android:src="@drawable/skip_next_24px"
-                app:tint="@color/text_light"
                 app:layout_constraintBottom_toBottomOf="@id/__play_pause_icon_bg"
                 app:layout_constraintEnd_toStartOf="@id/repeat_icon"
                 app:layout_constraintStart_toEndOf="@id/__play_pause_icon_bg"
-                app:layout_constraintTop_toTopOf="@id/__play_pause_icon_bg" />
+                app:layout_constraintTop_toTopOf="@id/__play_pause_icon_bg"
+                app:tint="@color/text_light" />
 
             <ImageView
                 android:id="@+id/repeat_icon"
-                android:layout_width="@dimen/_34sdp"
-                android:layout_height="@dimen/_34sdp"
-                android:layout_marginEnd="-5dp"
+                android:layout_width="@dimen/_32sdp"
+                android:layout_height="@dimen/_32sdp"
                 android:clickable="true"
+                android:contentDescription="Repeat"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:padding="@dimen/_6sdp"
                 android:src="@drawable/repeat_24px"
-                app:tint="@color/text_light"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
+                app:layout_constraintTop_toTopOf="parent"
+                app:tint="@color/text_light" />
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
-        <!-- Spacer -->
         <View
             android:layout_width="match_parent"
-            android:layout_height="@dimen/_10sdp" />
+            android:layout_height="@dimen/_14sdp" />
 
         <!-- Bottom Actions Bar -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:paddingHorizontal="@dimen/_8sdp">
 
             <ImageView
                 android:id="@+id/share_icon"
                 android:layout_width="@dimen/_30sdp"
                 android:layout_height="@dimen/_30sdp"
-                android:layout_marginStart="-4dp"
                 android:clickable="true"
+                android:contentDescription="@string/share"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
-                android:padding="@dimen/_4sdp"
+                android:padding="@dimen/_5sdp"
                 android:src="@drawable/share_24px"
-                app:tint="@color/text_light"
-                android:contentDescription="@string/share" />
+                app:tint="@color/textSec" />
 
             <View
                 android:layout_width="0dp"
@@ -421,14 +433,13 @@
                 android:id="@+id/queue_icon"
                 android:layout_width="@dimen/_30sdp"
                 android:layout_height="@dimen/_30sdp"
-                android:layout_marginEnd="-4dp"
                 android:clickable="true"
+                android:contentDescription="@string/queue"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
-                android:padding="@dimen/_4sdp"
+                android:padding="@dimen/_5sdp"
                 android:src="@drawable/ic_queue_music"
-                app:tint="@color/text_light"
-                android:contentDescription="@string/queue" />
+                app:tint="@color/textSec" />
 
         </LinearLayout>
 
