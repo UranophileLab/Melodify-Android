@@ -140,13 +140,12 @@ class ListActivity : AppCompatActivity() {
 
         binding?.playAllBtn?.setOnClickListener(playAction)
         binding?.playAllCard?.setOnClickListener(playAction)
-        binding?.shufflePillContainer?.setOnClickListener { binding?.shuffleBtn?.performClick() }
 
-        binding?.shuffleBtn?.setOnClickListener {
+        val shuffleAction = View.OnClickListener {
             val validQueue = trackQueue.filterNotNull().filter { it.isNotBlank() && it != "<shimmer>" }
             if (validQueue.isEmpty()) {
                 Toast.makeText(this@ListActivity, "Loading songs...", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
+                return@OnClickListener
             }
 
             val shuffledQueue = ShuffleUtil.shuffleTrackIds(validQueue, loadedArtistMap)
@@ -162,6 +161,10 @@ class ListActivity : AppCompatActivity() {
                     shuffledQueue[0]
                 )
             )
+        }
+        binding?.shufflePillContainer?.setOnClickListener(shuffleAction)
+        if (binding?.shufflePillContainer == null) {
+            binding?.shuffleBtn?.setOnClickListener(shuffleAction)
         }
 
         val shareAction = View.OnClickListener {
@@ -329,11 +332,9 @@ class ListActivity : AppCompatActivity() {
         val isShuffle = player?.shuffleModeEnabled ?: false
         val redColor = ContextCompat.getColor(this, R.color.apple_red)
         b.shuffleBtn?.imageTintList = ColorStateList.valueOf(redColor)
-        b.shufflePillContainer?.backgroundTintList = if (isShuffle) {
-            ColorStateList.valueOf(0x33FA2D48)
-        } else {
-            null
-        }
+        b.shufflePillContainer?.setCardBackgroundColor(
+            if (isShuffle) 0x33FA2D48 else ContextCompat.getColor(this, R.color.apple_surface_pill)
+        )
     }
 
     override fun onResume() {
