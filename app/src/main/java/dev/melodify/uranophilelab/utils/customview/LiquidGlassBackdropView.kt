@@ -33,17 +33,31 @@ class LiquidGlassBackdropView @JvmOverloads constructor(
     private val selfLoc = IntArray(2)
     private val bgLoc = IntArray(2)
     private var blurNode: Any? = null
+    private var cachedBlurEffect: Any? = null
+    private var cachedBgViewRef: java.lang.ref.WeakReference<View>? = null
+    private var isRecordingBackdrop = false
+    private var refreshScheduled = false
 
-    private val treeScrollListener = ViewTreeObserver.OnScrollChangedListener {
-        if (isAttachedToWindow && isShown) {
+    private val pendingRefreshRunnable = Runnable {
+        refreshScheduled = false
+        if (isAttachedToWindow && isShown && windowVisibility == VISIBLE) {
             invalidate()
         }
     }
 
-    private val contentLayoutListener = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-        if (isAttachedToWindow && isShown) {
-            invalidate()
+    private fun scheduleRefresh() {
+        if (!refreshScheduled && isAttachedToWindow && isShown && windowVisibility == VISIBLE) {
+            refreshScheduled = true
+            postOnAnimation(pendingRefreshRunnable)
         }
+    }
+
+    private val treeScrollListener = ViewTreeObserver.OnScrollChangedListener {
+        scheduleRefresh()
+    }
+
+    private val contentLayoutListener = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        scheduleRefresh()
     }
 
     init {
@@ -73,7 +87,7 @@ class LiquidGlassBackdropView @JvmOverloads constructor(
     }
 
     fun refresh() {
-        if (isAttachedToWindow && isShown) {
+        if (isAttachedToWindow && isShown && windowVisibility == VISIBLE) {
             invalidate()
         }
     }
@@ -88,6 +102,8 @@ class LiquidGlassBackdropView @JvmOverloads constructor(
     }
 
     private fun detachListeners() {
+        removeCallbacks(pendingRefreshRunnable)
+        refreshScheduled = false
         scrollTarget?.viewTreeObserver?.let { vto ->
             if (vto.isAlive) {
                 vto.removeOnScrollChangedListener(treeScrollListener)
@@ -98,26 +114,29 @@ class LiquidGlassBackdropView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        cachedBgViewRef = null
         attachListeners()
-        post { refresh() }
+        scheduleRefresh()
     }
 
     override fun onDetachedFromWindow() {
         detachListeners()
+        cachedBgViewRef = null
         super.onDetachedFromWindow()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w > 0 && h > 0) {
-            post { refresh() }
+            scheduleRefresh()
         }
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (width <= 0 || height <= 0) return
+        if (isRecordingBackdrop || width <= 0 || height <= 0 || !isShown || windowVisibility != VISIBLE) return
         val sv = scrollTarget ?: return
         val content = contentView ?: return
+        if (!sv.isLaidOut || !content.isLaidOut) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated) {
             drawRenderEffectBlur(canvas, sv, content)
@@ -130,20 +149,27 @@ class LiquidGlassBackdropView @JvmOverloads constructor(
         sv: View,
         content: View,
     ) {
+        isRecordingBackdrop = true
+        var recordingStarted = false
+        var activeNode: RenderNode? = null
         try {
             val node = (blurNode as? RenderNode) ?: RenderNode("LiquidGlassBackdropBlur").also {
                 blurNode = it
             }
+            activeNode = node
 
             val scale = 0.25f
             val scaledW = (width * scale).toInt().coerceAtLeast(1)
             val scaledH = (height * scale).toInt().coerceAtLeast(1)
             val blurRadius = 8.0f
 
+            val effect = (cachedBlurEffect as? RenderEffect)
+                ?: RenderEffect.createBlurEffect(blurRadius, blurRadius, Shader.TileMode.CLAMP).also {
+                    cachedBlurEffect = it
+                }
+
             node.setPosition(0, 0, scaledW, scaledH)
-            node.setRenderEffect(
-                RenderEffect.createBlurEffect(blurRadius, blurRadius, Shader.TileMode.CLAMP),
-            )
+            node.setRenderEffect(effect)
 
             sv.getLocationInWindow(scrollLoc)
             getLocationInWindow(selfLoc)
@@ -153,12 +179,16 @@ class LiquidGlassBackdropView @JvmOverloads constructor(
             val dy = (scrollLoc[1] - selfLoc[1] + offsetY - sv.scrollY).toFloat()
 
             val recCanvas = node.beginRecording(scaledW, scaledH)
+            recordingStarted = true
             recCanvas.drawColor(baseBgColor)
             recCanvas.scale(scale, scale)
 
             // Draw the root container's background (e.g. dynamic album/playlist gradient) so the blur
             // reflects both gradient surfaces and scrolled items instead of falling back to solid black.
-            val bgView = rootView?.findViewById<View>(R.id.main)
+            val bgView = cachedBgViewRef?.get()?.takeIf { it.isAttachedToWindow }
+                ?: rootView?.findViewById<View>(R.id.main)?.also {
+                    cachedBgViewRef = java.lang.ref.WeakReference(it)
+                }
             val bgDrawable = bgView?.background
             if (bgView != null && bgDrawable != null) {
                 bgView.getLocationInWindow(bgLoc)
@@ -174,13 +204,22 @@ class LiquidGlassBackdropView @JvmOverloads constructor(
             recCanvas.translate(dx, dy)
             content.draw(recCanvas)
             node.endRecording()
+            recordingStarted = false
 
             val saveCount = canvas.save()
             canvas.scale(width.toFloat() / scaledW.toFloat(), height.toFloat() / scaledH.toFloat())
             canvas.drawRenderNode(node)
             canvas.restoreToCount(saveCount)
         } catch (_: Throwable) {
+            if (recordingStarted) {
+                try {
+                    activeNode?.endRecording()
+                } catch (_: Throwable) {
+                }
+            }
             // Fall back silently to the translucent glass drawable overlay above this view
+        } finally {
+            isRecordingBackdrop = false
         }
     }
 }

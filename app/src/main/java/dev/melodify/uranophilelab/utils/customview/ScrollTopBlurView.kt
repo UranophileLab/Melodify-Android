@@ -51,6 +51,8 @@ class ScrollTopBlurView @JvmOverloads constructor(
     private val selfLoc = IntArray(2)
 
     private var blurNode: Any? = null
+    private var cachedBlurEffect: Any? = null
+    private var isRecordingBackdrop = false
     private var lastWidth = 0
     private var lastHeight = 0
 
@@ -152,14 +154,16 @@ class ScrollTopBlurView @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (blurProgress <= 0.005f || width <= 0 || height <= 0) return
+        if (isRecordingBackdrop || blurProgress <= 0.005f || width <= 0 || height <= 0 || !isShown || windowVisibility != VISIBLE) return
 
         val sv = scrollView
         val content = contentView
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             canvas.isHardwareAccelerated &&
             sv != null &&
-            content != null
+            content != null &&
+            sv.isLaidOut &&
+            content.isLaidOut
         ) {
             if (drawRenderEffectBlur(canvas, sv, content)) {
                 return
@@ -175,20 +179,27 @@ class ScrollTopBlurView @JvmOverloads constructor(
         sv: NestedScrollView,
         content: View
     ): Boolean {
+        isRecordingBackdrop = true
+        var recordingStarted = false
+        var activeNode: RenderNode? = null
         return try {
             val node = (blurNode as? RenderNode) ?: RenderNode("HomeScrollTopBlur").also {
                 blurNode = it
             }
+            activeNode = node
 
             val scale = 0.25f
             val scaledW = (width * scale).toInt().coerceAtLeast(1)
             val scaledH = (height * scale).toInt().coerceAtLeast(1)
             val blurRadius = 7.5f
 
+            val effect = (cachedBlurEffect as? RenderEffect)
+                ?: RenderEffect.createBlurEffect(blurRadius, blurRadius, Shader.TileMode.CLAMP).also {
+                    cachedBlurEffect = it
+                }
+
             node.setPosition(0, 0, scaledW, scaledH)
-            node.setRenderEffect(
-                RenderEffect.createBlurEffect(blurRadius, blurRadius, Shader.TileMode.CLAMP)
-            )
+            node.setRenderEffect(effect)
 
             sv.getLocationInWindow(scrollLoc)
             getLocationInWindow(selfLoc)
@@ -196,11 +207,13 @@ class ScrollTopBlurView @JvmOverloads constructor(
             val dy = (scrollLoc[1] - selfLoc[1] + content.top - sv.scrollY).toFloat()
 
             val recCanvas = node.beginRecording(scaledW, scaledH)
+            recordingStarted = true
             recCanvas.drawColor(baseBgColor)
             recCanvas.scale(scale, scale)
             recCanvas.translate(dx, dy)
             content.draw(recCanvas)
             node.endRecording()
+            recordingStarted = false
 
             val layerSave = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
             val nodeSave = canvas.save()
@@ -213,7 +226,15 @@ class ScrollTopBlurView @JvmOverloads constructor(
             canvas.restoreToCount(layerSave)
             true
         } catch (_: Throwable) {
+            if (recordingStarted) {
+                try {
+                    activeNode?.endRecording()
+                } catch (_: Throwable) {
+                }
+            }
             false
+        } finally {
+            isRecordingBackdrop = false
         }
     }
 }

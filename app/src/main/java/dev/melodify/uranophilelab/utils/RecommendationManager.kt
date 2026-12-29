@@ -336,152 +336,156 @@ object RecommendationManager {
         callback: (title: String, subtitle: String, items: List<AlbumItem>) -> Unit
     ) {
         val appCtx = context.applicationContext
-        val prefManager = BaseApplicationClass.sharedPreferenceManager
-            ?: SharedPreferenceManager.getInstance(appCtx)
-        val songHistory = prefManager.songHistory
-        val favoriteSongs = prefManager.favoriteSongs
-        val profile = TasteProfileStore.snapshot(appCtx)
-        val nowMs = System.currentTimeMillis()
-        val hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val bucket = TimeBucket.fromHour(hourOfDay)
+        rankingExecutor.execute {
+            val prefManager = BaseApplicationClass.sharedPreferenceManager
+                ?: SharedPreferenceManager.getInstance(appCtx)
+            val songHistory = prefManager.songHistory
+            val favoriteSongs = prefManager.favoriteSongs
+            val profile = TasteProfileStore.snapshot(appCtx)
+            val nowMs = System.currentTimeMillis()
+            val hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            val bucket = TimeBucket.fromHour(hourOfDay)
 
-        val seedPlan = TasteProfileEngine.buildHomeSeedPlan(
-            profile = profile,
-            songHistory = songHistory,
-            favoriteSongs = favoriteSongs,
-            hourOfDay = hourOfDay,
-            nowMs = nowMs
-        )
+            val seedPlan = TasteProfileEngine.buildHomeSeedPlan(
+                profile = profile,
+                songHistory = songHistory,
+                favoriteSongs = favoriteSongs,
+                hourOfDay = hourOfDay,
+                nowMs = nowMs
+            )
 
-        val cacheKey = "${bucket.name}|${seedPlan.primarySeedSongId}|${seedPlan.secondarySeedSongId}|${seedPlan.topArtistId}"
-        cachedHomeFeed?.let { entry ->
-            if (entry.key == cacheKey && (nowMs - entry.createdAtMs) < HOME_CACHE_TTL_MS && entry.items.isNotEmpty()) {
-                mainHandler.post { callback(entry.title, entry.subtitle, entry.items) }
-                return
-            }
-        }
-
-        val apiManager = ApiManager(appCtx)
-        val taskList = ArrayList<((CandidateBatch?) -> Unit) -> Unit>()
-
-        // 1. Primary recent high-engagement seed suggestions
-        seedPlan.primarySeedSongId?.takeIf { it.isNotBlank() }?.let { id ->
-            taskList.add { done ->
-                fetchSuggestionsBatch(
-                    apiManager = apiManager,
-                    songId = id,
-                    limit = 25,
-                    source = CandidateSource.SONG_SUGGESTIONS,
-                    done = done
-                )
-            }
-        }
-
-        // 2. Secondary favorite / diverse artist seed suggestions
-        seedPlan.secondarySeedSongId?.takeIf { it.isNotBlank() && it != seedPlan.primarySeedSongId }?.let { id ->
-            taskList.add { done ->
-                fetchSuggestionsBatch(
-                    apiManager = apiManager,
-                    songId = id,
-                    limit = 20,
-                    source = CandidateSource.FAVORITE_SUGGESTIONS,
-                    done = done
-                )
-            }
-        }
-
-        // 3. Top-affinity artist songs (uses artist ID when cached, else name search)
-        val topArtistId = seedPlan.topArtistId
-        val topArtistName = seedPlan.topArtistName
-        if (!topArtistId.isNullOrBlank()) {
-            taskList.add { done ->
-                fetchArtistTopSongsBatch(
-                    apiManager = apiManager,
-                    artistId = topArtistId,
-                    source = CandidateSource.TOP_ARTIST_SONGS,
-                    done = done
-                )
-            }
-        } else if (!topArtistName.isNullOrBlank()) {
-            taskList.add { done ->
-                fetchSearchBatch(
-                    apiManager = apiManager,
-                    query = topArtistName,
-                    limit = 20,
-                    source = CandidateSource.TOP_ARTIST_SONGS,
-                    done = done
-                )
-            }
-        }
-
-        // 4. Time-of-day mood & language context search
-        seedPlan.contextQuery?.takeIf { it.isNotBlank() }?.let { query ->
-            taskList.add { done ->
-                fetchSearchBatch(
-                    apiManager = apiManager,
-                    query = query,
-                    limit = 25,
-                    source = CandidateSource.CONTEXT_MOOD_SEARCH,
-                    done = done
-                )
-            }
-        }
-
-        // Cold-start fallback: if user has zero history/favorites, run locale-aware curated queries
-        if (seedPlan.primarySeedSongId.isNullOrBlank()) {
-            val coldQueries = buildColdStartQueries(bucket)
-            coldQueries.forEach { query ->
-                taskList.add { done ->
-                    fetchSearchBatch(
-                        apiManager = apiManager,
-                        query = query,
-                        limit = 20,
-                        source = CandidateSource.TRENDING_FALLBACK,
-                        done = done
-                    )
+            val cacheKey = "${bucket.name}|${seedPlan.primarySeedSongId}|${seedPlan.secondarySeedSongId}|${seedPlan.topArtistId}"
+            cachedHomeFeed?.let { entry ->
+                if (entry.key == cacheKey && (nowMs - entry.createdAtMs) < HOME_CACHE_TTL_MS && entry.items.isNotEmpty()) {
+                    mainHandler.post { callback(entry.title, entry.subtitle, entry.items) }
+                    return@execute
                 }
             }
-        }
 
-        if (taskList.isEmpty()) {
-            fallbackHomeTrending(apiManager, profile, bucket, callback)
-            return
-        }
+            mainHandler.post {
+                val apiManager = ApiManager(appCtx)
+                val taskList = ArrayList<((CandidateBatch?) -> Unit) -> Unit>()
 
-        val collector = FanOutCollector(taskList.size, FANOUT_TIMEOUT_MS) { batches ->
-            rankingExecutor.execute {
-                val excludedIds = buildExcludedIds(profile, mode = RecommendationMode.HOME_FEED)
-                val ranked = TasteProfileEngine.scoreAndRankCandidates(
-                    batches = batches,
-                    profile = profile,
-                    excludedIds = excludedIds,
-                    mode = RecommendationMode.HOME_FEED,
-                    limit = 18,
-                    hourOfDay = hourOfDay,
-                    nowMs = System.currentTimeMillis()
-                )
+                // 1. Primary recent high-engagement seed suggestions
+                seedPlan.primarySeedSongId?.takeIf { it.isNotBlank() }?.let { id ->
+                    taskList.add { done ->
+                        fetchSuggestionsBatch(
+                            apiManager = apiManager,
+                            songId = id,
+                            limit = 25,
+                            source = CandidateSource.SONG_SUGGESTIONS,
+                            done = done
+                        )
+                    }
+                }
 
-                if (ranked.isNotEmpty()) {
-                    val items = ranked.map { candidateToAlbumItem(it) }
-                    cachedHomeFeed = HomeCacheEntry(
-                        key = cacheKey,
-                        title = seedPlan.feedTitle,
-                        subtitle = seedPlan.feedSubtitle,
-                        items = items,
-                        createdAtMs = System.currentTimeMillis()
-                    )
-                    Log.i(
-                        TAG,
-                        "Built Home feed (${items.size} items) from ${batches.size} sources: '${seedPlan.feedSubtitle}'"
-                    )
-                    mainHandler.post { callback(seedPlan.feedTitle, seedPlan.feedSubtitle, items) }
-                } else {
+                // 2. Secondary favorite / diverse artist seed suggestions
+                seedPlan.secondarySeedSongId?.takeIf { it.isNotBlank() && it != seedPlan.primarySeedSongId }?.let { id ->
+                    taskList.add { done ->
+                        fetchSuggestionsBatch(
+                            apiManager = apiManager,
+                            songId = id,
+                            limit = 20,
+                            source = CandidateSource.FAVORITE_SUGGESTIONS,
+                            done = done
+                        )
+                    }
+                }
+
+                // 3. Top-affinity artist songs (uses artist ID when cached, else name search)
+                val topArtistId = seedPlan.topArtistId
+                val topArtistName = seedPlan.topArtistName
+                if (!topArtistId.isNullOrBlank()) {
+                    taskList.add { done ->
+                        fetchArtistTopSongsBatch(
+                            apiManager = apiManager,
+                            artistId = topArtistId,
+                            source = CandidateSource.TOP_ARTIST_SONGS,
+                            done = done
+                        )
+                    }
+                } else if (!topArtistName.isNullOrBlank()) {
+                    taskList.add { done ->
+                        fetchSearchBatch(
+                            apiManager = apiManager,
+                            query = topArtistName,
+                            limit = 20,
+                            source = CandidateSource.TOP_ARTIST_SONGS,
+                            done = done
+                        )
+                    }
+                }
+
+                // 4. Time-of-day mood & language context search
+                seedPlan.contextQuery?.takeIf { it.isNotBlank() }?.let { query ->
+                    taskList.add { done ->
+                        fetchSearchBatch(
+                            apiManager = apiManager,
+                            query = query,
+                            limit = 25,
+                            source = CandidateSource.CONTEXT_MOOD_SEARCH,
+                            done = done
+                        )
+                    }
+                }
+
+                // Cold-start fallback: if user has zero history/favorites, run locale-aware curated queries
+                if (seedPlan.primarySeedSongId.isNullOrBlank()) {
+                    val coldQueries = buildColdStartQueries(bucket)
+                    coldQueries.forEach { query ->
+                        taskList.add { done ->
+                            fetchSearchBatch(
+                                apiManager = apiManager,
+                                query = query,
+                                limit = 20,
+                                source = CandidateSource.TRENDING_FALLBACK,
+                                done = done
+                            )
+                        }
+                    }
+                }
+
+                if (taskList.isEmpty()) {
                     fallbackHomeTrending(apiManager, profile, bucket, callback)
+                    return@post
                 }
+
+                val collector = FanOutCollector(taskList.size, FANOUT_TIMEOUT_MS) { batches ->
+                    rankingExecutor.execute {
+                        val excludedIds = buildExcludedIds(profile, mode = RecommendationMode.HOME_FEED)
+                        val ranked = TasteProfileEngine.scoreAndRankCandidates(
+                            batches = batches,
+                            profile = profile,
+                            excludedIds = excludedIds,
+                            mode = RecommendationMode.HOME_FEED,
+                            limit = 18,
+                            hourOfDay = hourOfDay,
+                            nowMs = System.currentTimeMillis()
+                        )
+
+                        if (ranked.isNotEmpty()) {
+                            val items = ranked.map { candidateToAlbumItem(it) }
+                            cachedHomeFeed = HomeCacheEntry(
+                                key = cacheKey,
+                                title = seedPlan.feedTitle,
+                                subtitle = seedPlan.feedSubtitle,
+                                items = items,
+                                createdAtMs = System.currentTimeMillis()
+                            )
+                            Log.i(
+                                TAG,
+                                "Built Home feed (${items.size} items) from ${batches.size} sources: '${seedPlan.feedSubtitle}'"
+                            )
+                            mainHandler.post { callback(seedPlan.feedTitle, seedPlan.feedSubtitle, items) }
+                        } else {
+                            fallbackHomeTrending(apiManager, profile, bucket, callback)
+                        }
+                    }
+                }
+
+                taskList.forEach { task -> task { batch -> collector.submit(batch) } }
             }
         }
-
-        taskList.forEach { task -> task { batch -> collector.submit(batch) } }
     }
 
     /**

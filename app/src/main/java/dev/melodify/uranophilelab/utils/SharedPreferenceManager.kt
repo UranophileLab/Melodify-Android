@@ -746,13 +746,33 @@ class SharedPreferenceManager private constructor(context: Context) {
                     )
                 }
 
+                val likedImage = favs.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl ?: ""
+                val likedDesc = "${favs.size} ${if (favs.size == 1) "song" else "songs"}"
+                val existingLiked = if (existingIndex >= 0) list[existingIndex] else null
+
+                val existingSongs = existingLiked?.songs
+                val unchanged = existingLiked != null &&
+                    existingLiked.isCreatedByUser == true &&
+                    existingLiked.isAlbum == false &&
+                    existingLiked.name == "Liked Songs" &&
+                    existingLiked.image == likedImage &&
+                    existingLiked.description == likedDesc &&
+                    existingSongs?.size == songsList.size &&
+                    existingSongs.indices.all { i ->
+                        val a = existingSongs[i]
+                        val b = songsList[i]
+                        a?.id == b?.id && a?.title == b?.title &&
+                            a?.description == b?.description && a?.image == b?.image
+                    }
+                if (unchanged) return
+
                 val likedLibrary = Library(
                     id = "liked_songs",
                     isCreatedByUser = true,
                     isAlbum = false,
                     name = "Liked Songs",
-                    image = favs.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl ?: "",
-                    description = "${favs.size} ${if (favs.size == 1) "song" else "songs"}",
+                    image = likedImage,
+                    description = likedDesc,
                     songs = songsList
                 )
 

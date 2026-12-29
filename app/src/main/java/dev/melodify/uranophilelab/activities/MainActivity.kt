@@ -59,6 +59,8 @@ import dev.melodify.uranophilelab.utils.attachSnapHelper
 import org.json.JSONException
 import org.json.JSONObject
 import java.util.Calendar
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 class MainActivity : AppCompatActivity() {
     private val TAG = "MainActivity"
@@ -81,6 +83,25 @@ class MainActivity : AppCompatActivity() {
     private var activeCategoryId: String = homeCategories.first().id
     private var pendingHomeRequests: Int = 0
     private var isFetchingHomeData: Boolean = false
+    private val backgroundExecutor = Executors.newSingleThreadExecutor()
+    private val gson = Gson()
+    private var lastSavedLibrariesRef: Any? = null
+
+    private val backdropRefreshRunnable = Runnable {
+        val currentBinding = binding
+        if (!isFinishing && !isDestroyed && currentBinding != null) {
+            currentBinding.bottomNavBar.refreshBackdrop()
+            MiniPlayerHelper.refreshBackdrop(this)
+        }
+    }
+
+    private fun runInBackground(block: () -> Unit) {
+        if (isFinishing || isDestroyed || backgroundExecutor.isShutdown) return
+        try {
+            backgroundExecutor.execute(block)
+        } catch (_: RejectedExecutionException) {
+        }
+    }
 
     private fun onHomeRequestFinished() {
         if (pendingHomeRequests > 0) {
@@ -89,12 +110,8 @@ class MainActivity : AppCompatActivity() {
         if (pendingHomeRequests <= 0) {
             isFetchingHomeData = false
             binding?.refreshLayout?.isRefreshing = false
-            binding?.bottomNavBar?.postDelayed({
-                if (!isFinishing && !isDestroyed && binding != null) {
-                    binding?.bottomNavBar?.refreshBackdrop()
-                    MiniPlayerHelper.refreshBackdrop(this)
-                }
-            }, 350L)
+            binding?.bottomNavBar?.removeCallbacks(backdropRefreshRunnable)
+            binding?.bottomNavBar?.postDelayed(backdropRefreshRunnable, 350L)
         }
     }
 
@@ -176,10 +193,8 @@ class MainActivity : AppCompatActivity() {
             inflatedBinding.nestedScrollView,
             inflatedBinding.homeContentContainer
         )
-        inflatedBinding.bottomNavBar.postDelayed({
-            binding?.bottomNavBar?.refreshBackdrop()
-            MiniPlayerHelper.refreshBackdrop(this)
-        }, 400L)
+        inflatedBinding.bottomNavBar.removeCallbacks(backdropRefreshRunnable)
+        inflatedBinding.bottomNavBar.postDelayed(backdropRefreshRunnable, 400L)
 
         setupGreeting()
         setupBottomNavigation()
@@ -270,18 +285,29 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSavedLibrariesData() {
-        val currentBinding = binding ?: return
-        val prefs = SharedPreferenceManager.getInstance(this)
-        prefs.syncLikedSongsLibrary()
-        val savedLibraries = prefs.savedLibrariesData
-        val hasItems = savedLibraries?.lists?.any { it != null } == true
-        currentBinding.savedLibrariesSection.visibility =
-            if (hasItems) View.VISIBLE else View.GONE
-        if (savedLibraries != null) {
-            currentBinding.savedRecyclerView.adapter = SavedLibrariesAdapter(
-                savedLibraries.lists ?: mutableListOf(),
-                isHorizontalCard = true
-            )
+        if (isFinishing || isDestroyed || binding == null) return
+        val appContext = applicationContext
+        runInBackground {
+            val prefs = SharedPreferenceManager.getInstance(appContext)
+            prefs.syncLikedSongsLibrary()
+            val savedLibraries = prefs.savedLibrariesData
+            runOnUiThread {
+                val currentBinding = binding ?: return@runOnUiThread
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (savedLibraries === lastSavedLibrariesRef && currentBinding.savedRecyclerView.adapter != null) {
+                    return@runOnUiThread
+                }
+                lastSavedLibrariesRef = savedLibraries
+                val hasItems = savedLibraries?.lists?.any { it != null } == true
+                currentBinding.savedLibrariesSection.visibility =
+                    if (hasItems) View.VISIBLE else View.GONE
+                if (savedLibraries != null) {
+                    currentBinding.savedRecyclerView.adapter = SavedLibrariesAdapter(
+                        savedLibraries.lists ?: mutableListOf(),
+                        isHorizontalCard = true
+                    )
+                }
+            }
         }
     }
 
@@ -297,12 +323,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        binding?.bottomNavBar?.removeCallbacks(backdropRefreshRunnable)
         NetworkChangeReceiver.unregisterReceiver(this, networkChangeReceiver)
         MiniPlayerHelper.onActivityPause(this)
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        binding?.bottomNavBar?.removeCallbacks(backdropRefreshRunnable)
+        backgroundExecutor.shutdownNow()
         binding = null
     }
 
@@ -406,40 +435,66 @@ class MainActivity : AppCompatActivity() {
                         onHomeRequestFinished()
                         return
                     }
-                    try {
-                        val songSearch = Gson().fromJson(response, SongSearch::class.java)
-                        if (songSearch?.success == true) {
-                            val resultsList = songSearch.data?.results ?: emptyList()
-                            val thisYearSongs = resultsList.filterNotNull().filter { isFromThisYear(it, currentYear) }
-                            val candidates = if (thisYearSongs.isNotEmpty()) thisYearSongs else resultsList.filterNotNull()
-                            targetList.clear()
-                            val seenIds = HashSet<String?>()
-                            for (results in candidates) {
-                                if (!seenIds.add(results.id)) continue
-                                val imageList = results.image
-                                val imageUrl = if (!imageList.isNullOrEmpty()) imageList[imageList.size - 1]?.url ?: "" else ""
-                                val artistName = results.artists?.primary?.firstOrNull()?.name().orEmpty()
-                                val subtitle = if (artistName.isNotBlank()) artistName else "${results.language ?: ""} ${results.year ?: currentYearStr}".trim()
-                                targetList.add(
-                                    AlbumItem(
-                                        results.name(),
-                                        subtitle,
-                                        imageUrl,
-                                        results.id,
-                                        "song"
+                    runInBackground {
+                        try {
+                            val songSearch = gson.fromJson(response, SongSearch::class.java)
+                            if (songSearch?.success == true) {
+                                val resultsList = songSearch.data?.results ?: emptyList()
+                                val thisYearSongs = resultsList.filterNotNull().filter { isFromThisYear(it, currentYear) }
+                                val candidates = if (thisYearSongs.isNotEmpty()) thisYearSongs else resultsList.filterNotNull()
+                                val parsedItems = ArrayList<AlbumItem>(candidates.size)
+                                val seenIds = HashSet<String?>()
+                                for (results in candidates) {
+                                    if (!seenIds.add(results.id)) continue
+                                    val imageList = results.image
+                                    val imageUrl = if (!imageList.isNullOrEmpty()) imageList[imageList.size - 1]?.url ?: "" else ""
+                                    val artistName = results.artists?.primary?.firstOrNull()?.name().orEmpty()
+                                    val subtitle = if (artistName.isNotBlank()) artistName else "${results.language ?: ""} ${results.year ?: currentYearStr}".trim()
+                                    parsedItems.add(
+                                        AlbumItem(
+                                            results.name(),
+                                            subtitle,
+                                            imageUrl,
+                                            results.id,
+                                            "song"
+                                        )
                                     )
-                                )
+                                }
+                                BaseApplicationClass.sharedPreferenceManager?.homeNewReleasesRecommended = songSearch
+                                runOnUiThread {
+                                    try {
+                                        if (!isFinishing && !isDestroyed && binding != null) {
+                                            targetList.clear()
+                                            targetList.addAll(parsedItems)
+                                            syncAndDisplayNewReleases()
+                                        }
+                                    } finally {
+                                        onHomeRequestFinished()
+                                    }
+                                }
+                            } else {
+                                runOnUiThread {
+                                    try {
+                                        if (!isFinishing && !isDestroyed && binding != null && allNewReleases.isEmpty()) {
+                                            showOfflineData("newReleases")
+                                        }
+                                    } finally {
+                                        onHomeRequestFinished()
+                                    }
+                                }
                             }
-                            syncAndDisplayNewReleases()
-                            BaseApplicationClass.sharedPreferenceManager?.homeNewReleasesRecommended = songSearch
-                        } else if (allNewReleases.isEmpty()) {
-                            showOfflineData("newReleases")
+                        } catch (e: Exception) {
+                            Log.e(TAG, "onResponse category new release error: ", e)
+                            runOnUiThread {
+                                try {
+                                    if (!isFinishing && !isDestroyed && binding != null && allNewReleases.isEmpty()) {
+                                        showOfflineData("newReleases")
+                                    }
+                                } finally {
+                                    onHomeRequestFinished()
+                                }
+                            }
                         }
-                    } catch (e: Exception) {
-                        Log.e(TAG, "onResponse category new release error: ", e)
-                        if (allNewReleases.isEmpty()) showOfflineData("newReleases")
-                    } finally {
-                        onHomeRequestFinished()
                     }
                 }
 
@@ -486,33 +541,53 @@ class MainActivity : AppCompatActivity() {
                 response: String?,
                 responseHeaders: HashMap<String?, Any?>?
             ) {
-                val currentBinding = binding
-                if (isFinishing || isDestroyed || currentBinding == null) {
+                if (isFinishing || isDestroyed || binding == null) {
                     onHomeRequestFinished()
                     return
                 }
-                try {
-                    val artistSearch = Gson().fromJson(response, ArtistsSearch::class.java)
-                    Log.i(TAG, "onResponse: $response")
-                    if (artistSearch?.success == true) {
-                        val resultsList = artistSearch.data?.results ?: emptyList()
-                        artists.clear()
-                        for (results in resultsList) {
-                            if (results == null) continue
-                            artists.add(results)
+                runInBackground {
+                    try {
+                        val artistSearch = gson.fromJson(response, ArtistsSearch::class.java)
+                        if (artistSearch?.success == true) {
+                            val parsedArtists = artistSearch.data?.results?.filterNotNull().orEmpty()
+                            BaseApplicationClass.sharedPreferenceManager?.homeArtistsRecommended = artistSearch
+                            runOnUiThread {
+                                try {
+                                    val currentBinding = binding
+                                    if (!isFinishing && !isDestroyed && currentBinding != null) {
+                                        artists.clear()
+                                        artists.addAll(parsedArtists)
+                                        val adapter = ActivityMainArtistsItemAdapter(artists)
+                                        currentBinding.popularArtistsRecyclerView?.adapter = adapter
+                                        adapter.notifyDataSetChanged()
+                                    }
+                                } finally {
+                                    onHomeRequestFinished()
+                                }
+                            }
+                        } else {
+                            runOnUiThread {
+                                try {
+                                    if (!isFinishing && !isDestroyed && binding != null) {
+                                        showOfflineData("artists")
+                                    }
+                                } finally {
+                                    onHomeRequestFinished()
+                                }
+                            }
                         }
-                        val adapter = ActivityMainArtistsItemAdapter(artists)
-                        currentBinding.popularArtistsRecyclerView?.adapter = adapter
-                        adapter.notifyDataSetChanged()
-                        BaseApplicationClass.sharedPreferenceManager?.homeArtistsRecommended = artistSearch
-                    } else {
-                        showOfflineData("artists")
+                    } catch (e: Exception) {
+                        Log.e(TAG, "onResponse artist parse error: ", e)
+                        runOnUiThread {
+                            try {
+                                if (!isFinishing && !isDestroyed && binding != null) {
+                                    showOfflineData("artists")
+                                }
+                            } finally {
+                                onHomeRequestFinished()
+                            }
+                        }
                     }
-                } catch (e: Exception) {
-                    Log.e(TAG, "onResponse artist parse error: ", e)
-                    showOfflineData("artists")
-                } finally {
-                    onHomeRequestFinished()
                 }
             }
 
@@ -532,46 +607,75 @@ class MainActivity : AppCompatActivity() {
                 response: String?,
                 responseHeaders: HashMap<String?, Any?>?
             ) {
-                val currentBinding = binding
-                if (currentBinding == null) {
+                if (isFinishing || isDestroyed || binding == null) {
                     onHomeRequestFinished()
                     return
                 }
-                try {
-                    val albumsSearch = Gson().fromJson(response, AlbumsSearch::class.java)
-                    Log.i(TAG, "onResponse: $response")
-                    if (albumsSearch?.success == true) {
-                        val resultsList = albumsSearch.data?.results ?: emptyList()
-                        albums.clear()
-                        for (results in resultsList) {
-                            if (results == null) continue
-                            val imageList = results.image
-                            val imageUrl =
-                                if (!imageList.isNullOrEmpty()) imageList[imageList.size - 1]?.url ?: "" else ""
-                            albums.add(
-                                AlbumItem(
-                                    results.name(), results.language + " " + results.year,
-                                    imageUrl, results.id, "album"
+                runInBackground {
+                    try {
+                        val albumsSearch = gson.fromJson(response, AlbumsSearch::class.java)
+                        if (albumsSearch?.success == true) {
+                            val resultsList = albumsSearch.data?.results ?: emptyList()
+                            val parsedAlbums = ArrayList<AlbumItem>(resultsList.size)
+                            for (results in resultsList) {
+                                if (results == null) continue
+                                val imageList = results.image
+                                val imageUrl =
+                                    if (!imageList.isNullOrEmpty()) imageList[imageList.size - 1]?.url ?: "" else ""
+                                parsedAlbums.add(
+                                    AlbumItem(
+                                        results.name(), results.language + " " + results.year,
+                                        imageUrl, results.id, "album"
+                                    )
                                 )
-                            )
+                            }
+                            BaseApplicationClass.sharedPreferenceManager?.homeAlbumsRecommended = albumsSearch
+                            runOnUiThread {
+                                try {
+                                    val currentBinding = binding
+                                    if (!isFinishing && !isDestroyed && currentBinding != null) {
+                                        albums.clear()
+                                        albums.addAll(parsedAlbums)
+                                        val adapter = ActivityMainAlbumItemAdapter(albums)
+                                        currentBinding.popularAlbumsRecyclerView.adapter = adapter
+                                        adapter.notifyDataSetChanged()
+                                        updateTrendingGrid()
+                                    }
+                                } finally {
+                                    onHomeRequestFinished()
+                                }
+                            }
+                        } else {
+                            runOnUiThread {
+                                try {
+                                    if (!isFinishing && !isDestroyed && binding != null) {
+                                        showOfflineData("albums")
+                                    }
+                                } finally {
+                                    onHomeRequestFinished()
+                                }
+                            }
                         }
-                        val adapter = ActivityMainAlbumItemAdapter(albums)
-                        currentBinding.popularAlbumsRecyclerView.adapter = adapter
-                        adapter.notifyDataSetChanged()
-                        updateTrendingGrid()
-                        BaseApplicationClass.sharedPreferenceManager?.homeAlbumsRecommended = albumsSearch
-                    } else {
-                        showOfflineData("albums")
+                    } catch (e: Exception) {
+                        Log.e(TAG, "onResponse album parse error: ", e)
+                        runOnUiThread {
+                            try {
+                                if (!isFinishing && !isDestroyed && binding != null) {
+                                    showOfflineData("albums")
+                                }
+                            } finally {
+                                onHomeRequestFinished()
+                            }
+                        }
                     }
-                } catch (e: Exception) {
-                    Log.e(TAG, "onResponse album parse error: ", e)
-                    showOfflineData("albums")
-                } finally {
-                    onHomeRequestFinished()
                 }
             }
 
             override fun onErrorResponse(tag: String?, message: String?) {
+                if (isFinishing || isDestroyed || binding == null) {
+                    onHomeRequestFinished()
+                    return
+                }
                 showOfflineData("albums")
                 onHomeRequestFinished()
             }
@@ -585,45 +689,74 @@ class MainActivity : AppCompatActivity() {
                     response: String?,
                     responseHeaders: HashMap<String?, Any?>?
                 ) {
-                    val currentBinding = binding
-                    if (currentBinding == null) {
+                    if (isFinishing || isDestroyed || binding == null) {
                         onHomeRequestFinished()
                         return
                     }
-                    try {
-                        val playlistsSearch = Gson().fromJson(response, PlaylistsSearch::class.java)
-                        Log.i(TAG, "onResponse: $response")
-                        if (playlistsSearch?.success == true) {
-                            val resultsList = playlistsSearch.data?.results ?: emptyList()
-                            playlists.clear()
-                            for (results in resultsList) {
-                                if (results == null) continue
-                                val imageList = results.image
-                                val imageUrl =
-                                    if (!imageList.isNullOrEmpty()) imageList[imageList.size - 1]?.url ?: "" else ""
-                                playlists.add(
-                                    AlbumItem(
-                                        results.name(), "",
-                                        imageUrl, results.id, "playlist"
+                    runInBackground {
+                        try {
+                            val playlistsSearch = gson.fromJson(response, PlaylistsSearch::class.java)
+                            if (playlistsSearch?.success == true) {
+                                val resultsList = playlistsSearch.data?.results ?: emptyList()
+                                val parsedPlaylists = ArrayList<AlbumItem>(resultsList.size)
+                                for (results in resultsList) {
+                                    if (results == null) continue
+                                    val imageList = results.image
+                                    val imageUrl =
+                                        if (!imageList.isNullOrEmpty()) imageList[imageList.size - 1]?.url ?: "" else ""
+                                    parsedPlaylists.add(
+                                        AlbumItem(
+                                            results.name(), "",
+                                            imageUrl, results.id, "playlist"
+                                        )
                                     )
-                                )
+                                }
+                                BaseApplicationClass.sharedPreferenceManager?.homePlaylistRecommended = playlistsSearch
+                                runOnUiThread {
+                                    try {
+                                        val currentBinding = binding
+                                        if (!isFinishing && !isDestroyed && currentBinding != null) {
+                                            playlists.clear()
+                                            playlists.addAll(parsedPlaylists)
+                                            val adapter = ActivityMainPlaylistAdapter(playlists)
+                                            currentBinding.playlistRecyclerView.adapter = adapter
+                                            adapter.notifyDataSetChanged()
+                                        }
+                                    } finally {
+                                        onHomeRequestFinished()
+                                    }
+                                }
+                            } else {
+                                runOnUiThread {
+                                    try {
+                                        if (!isFinishing && !isDestroyed && binding != null) {
+                                            showOfflineData("playlists")
+                                        }
+                                    } finally {
+                                        onHomeRequestFinished()
+                                    }
+                                }
                             }
-                            val adapter = ActivityMainPlaylistAdapter(playlists)
-                            currentBinding.playlistRecyclerView.adapter = adapter
-                            adapter.notifyDataSetChanged()
-                            BaseApplicationClass.sharedPreferenceManager?.homePlaylistRecommended = playlistsSearch
-                        } else {
-                            showOfflineData("playlists")
+                        } catch (e: Exception) {
+                            Log.e(TAG, "onResponse playlist parse error: ", e)
+                            runOnUiThread {
+                                try {
+                                    if (!isFinishing && !isDestroyed && binding != null) {
+                                        showOfflineData("playlists")
+                                    }
+                                } finally {
+                                    onHomeRequestFinished()
+                                }
+                            }
                         }
-                    } catch (e: Exception) {
-                        Log.e(TAG, "onResponse playlist parse error: ", e)
-                        showOfflineData("playlists")
-                    } finally {
-                        onHomeRequestFinished()
                     }
                 }
 
                 override fun onErrorResponse(tag: String?, message: String?) {
+                    if (isFinishing || isDestroyed || binding == null) {
+                        onHomeRequestFinished()
+                        return
+                    }
                     showOfflineData("playlists")
                     onHomeRequestFinished()
                 }
@@ -717,43 +850,52 @@ class MainActivity : AppCompatActivity() {
                 response: String?,
                 responseHeaders: HashMap<String?, Any?>?
             ) {
-                if (isFinishing || isDestroyed) return
-                val activeBinding = binding ?: return
-                try {
-                    val songSearch = Gson().fromJson(response, SongSearch::class.java)
-                    val songsList = songSearch?.data?.results.orEmpty()
-                        .filterNotNull()
-                        .filter { MusicCategories.isPlayableMusicTrack(it) }
-                    val deduped = SongTextUtils.deduplicate(
-                        items = songsList,
-                        idOf = { it.id },
-                        titleOf = { it.name() },
-                        artistOf = { it.artists?.primary?.firstOrNull()?.name().orEmpty() }
-                    )
-                    val diverse = SongTextUtils.limitPerArtist(
-                        items = deduped,
-                        artistOf = { it.artists?.primary?.firstOrNull()?.name().orEmpty() },
-                        maxTotal = 16,
-                        maxPerArtist = 2
-                    )
-                    val items = diverse.map { song ->
-                        val imageUrl = song.image?.lastOrNull()?.url.orEmpty()
-                        val artist = song.artists?.primary?.firstOrNull()?.name().orEmpty()
-                        val subtitle = artist.ifBlank { "${song.language.orEmpty()} ${song.year.orEmpty()}".trim() }
-                        AlbumItem(song.name(), subtitle, imageUrl, song.id, "song")
-                    }
-                    if (items.isNotEmpty()) {
-                        categorySongCache[category.id] = items
-                    }
-                    if (activeCategoryId == category.id) {
-                        val finalItems = if (items.isNotEmpty()) items else previousCached.orEmpty()
-                        activeBinding.categoriesRecyclerView?.adapter = ActivityMainPopularSongs(finalItems.toMutableList())
-                        activeBinding.categoriesRecyclerView?.scrollToPosition(0)
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG, "loadHomeCategory error for '${category.title}'", e)
-                    if (activeCategoryId == category.id) {
-                        activeBinding.categoriesRecyclerView?.adapter = ActivityMainPopularSongs(previousCached.orEmpty().toMutableList())
+                if (isFinishing || isDestroyed || binding == null) return
+                runInBackground {
+                    try {
+                        val songSearch = gson.fromJson(response, SongSearch::class.java)
+                        val songsList = songSearch?.data?.results.orEmpty()
+                            .filterNotNull()
+                            .filter { MusicCategories.isPlayableMusicTrack(it) }
+                        val deduped = SongTextUtils.deduplicate(
+                            items = songsList,
+                            idOf = { it.id },
+                            titleOf = { it.name() },
+                            artistOf = { it.artists?.primary?.firstOrNull()?.name().orEmpty() }
+                        )
+                        val diverse = SongTextUtils.limitPerArtist(
+                            items = deduped,
+                            artistOf = { it.artists?.primary?.firstOrNull()?.name().orEmpty() },
+                            maxTotal = 16,
+                            maxPerArtist = 2
+                        )
+                        val items = diverse.map { song ->
+                            val imageUrl = song.image?.lastOrNull()?.url.orEmpty()
+                            val artist = song.artists?.primary?.firstOrNull()?.name().orEmpty()
+                            val subtitle = artist.ifBlank { "${song.language.orEmpty()} ${song.year.orEmpty()}".trim() }
+                            AlbumItem(song.name(), subtitle, imageUrl, song.id, "song")
+                        }
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            val activeBinding = binding ?: return@runOnUiThread
+                            if (items.isNotEmpty()) {
+                                categorySongCache[category.id] = items
+                            }
+                            if (activeCategoryId == category.id) {
+                                val finalItems = if (items.isNotEmpty()) items else previousCached.orEmpty()
+                                activeBinding.categoriesRecyclerView?.adapter = ActivityMainPopularSongs(finalItems.toMutableList())
+                                activeBinding.categoriesRecyclerView?.scrollToPosition(0)
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "loadHomeCategory error for '${category.title}'", e)
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            val activeBinding = binding ?: return@runOnUiThread
+                            if (activeCategoryId == category.id) {
+                                activeBinding.categoriesRecyclerView?.adapter = ActivityMainPopularSongs(previousCached.orEmpty().toMutableList())
+                            }
+                        }
                     }
                 }
             }
