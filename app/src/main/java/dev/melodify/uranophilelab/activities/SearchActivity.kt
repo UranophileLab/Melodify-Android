@@ -143,11 +143,29 @@ class SearchActivity : AppCompatActivity() {
     private fun showBrowseCategories() {
         binding?.categoriesContainer?.visibility = View.VISIBLE
         binding?.recyclerView?.visibility = View.GONE
+        binding?.emptyStateContainer?.visibility = View.GONE
     }
 
     private fun showSearchResults() {
         binding?.categoriesContainer?.visibility = View.GONE
         binding?.recyclerView?.visibility = View.VISIBLE
+        binding?.emptyStateContainer?.visibility = View.GONE
+    }
+
+    private fun showEmptyState(query: String) {
+        val b = binding ?: return
+        b.categoriesContainer.visibility = View.GONE
+        b.recyclerView.visibility = View.GONE
+        b.emptyStateContainer.visibility = View.VISIBLE
+        b.emptyStateTitle.text = if (query.isNotBlank()) {
+            "No results found for \"$query\""
+        } else {
+            "No results found"
+        }
+    }
+
+    private fun hideEmptyState() {
+        binding?.emptyStateContainer?.visibility = View.GONE
     }
 
     private fun setQuerySilently(query: String) {
@@ -205,6 +223,7 @@ class SearchActivity : AppCompatActivity() {
             override fun onErrorResponse(tag: String?, message: String?) {
                 if (isFinishing || isDestroyed || binding == null || currentQuery != category.query) return
                 searchAdapter?.updateData(mutableListOf())
+                showEmptyState(category.title)
                 Toast.makeText(this@SearchActivity, message ?: "Failed to load ${category.title}", Toast.LENGTH_SHORT).show()
             }
         })
@@ -225,7 +244,7 @@ class SearchActivity : AppCompatActivity() {
 
         OverScrollDecoratorHelper.setUpOverScroll(binding!!.hscrollview)
         binding!!.recyclerView.layoutManager = LinearLayoutManager(this)
-        binding!!.recyclerView.setHasFixedSize(true)
+        binding!!.recyclerView.setHasFixedSize(false)
         binding!!.recyclerView.setItemViewCacheSize(20)
 
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -254,12 +273,20 @@ class SearchActivity : AppCompatActivity() {
             Log.i("SearchActivity", "checkedIds: $checkedIds")
             if (currentQuery.isBlank()) return@setOnCheckedStateChangeListener
             val checkedChipId = binding?.chipGroup?.checkedChipId ?: return@setOnCheckedStateChangeListener
-            when (checkedChipId) {
-                R.id.chip_all -> if (globalSearch != null) refreshData() else fetchForCurrentChip(currentQuery, checkedChipId)
-                R.id.chip_song -> if (songSearch != null) refreshData() else fetchForCurrentChip(currentQuery, checkedChipId)
-                R.id.chip_albums -> if (albumsSearch != null) refreshData() else fetchForCurrentChip(currentQuery, checkedChipId)
-                R.id.chip_playlists -> if (playlistsSearch != null) refreshData() else fetchForCurrentChip(currentQuery, checkedChipId)
-                R.id.chip_artists -> if (artistsSearch != null) refreshData() else fetchForCurrentChip(currentQuery, checkedChipId)
+            val hasData = when (checkedChipId) {
+                R.id.chip_all -> globalSearch != null
+                R.id.chip_song -> songSearch != null
+                R.id.chip_albums -> albumsSearch != null
+                R.id.chip_playlists -> playlistsSearch != null
+                R.id.chip_artists -> artistsSearch != null
+                else -> false
+            }
+            if (hasData) {
+                refreshData()
+            } else {
+                showSearchResults()
+                showShimmerData()
+                fetchForCurrentChip(currentQuery, checkedChipId)
             }
         }
 
@@ -567,6 +594,13 @@ class SearchActivity : AppCompatActivity() {
                 } else {
                     searchAdapter?.updateData(uniqueData)
                 }
+                if (uniqueData.isEmpty()) {
+                    showEmptyState(q)
+                } else {
+                    hideEmptyState()
+                    binding?.categoriesContainer?.visibility = View.GONE
+                    binding?.recyclerView?.visibility = View.VISIBLE
+                }
             }
         }
     }
@@ -733,6 +767,8 @@ class SearchActivity : AppCompatActivity() {
     }
 
     private fun showShimmerData() {
+        hideEmptyState()
+        binding?.recyclerView?.visibility = View.VISIBLE
         val shimmerList = List(10) {
             SearchListItem("<shimmer>", "", "", "", SearchListItem.Type.SONG)
         }.toMutableList()

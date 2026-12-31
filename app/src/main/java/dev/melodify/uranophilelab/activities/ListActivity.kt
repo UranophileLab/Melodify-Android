@@ -120,7 +120,10 @@ class ListActivity : AppCompatActivity() {
 
             val player = MusicPlayerManager.player
             val currentMusicId = MusicPlayerManager.MUSIC_ID
-            val isAlbumPlaying = !currentMusicId.isNullOrBlank() && validQueue.contains(currentMusicId)
+            val currentQueue = MusicPlayerManager.trackQueue.orEmpty().filterNotNull()
+            val isAlbumPlaying = !currentMusicId.isNullOrBlank() &&
+                validQueue.contains(currentMusicId) &&
+                currentQueue.containsAll(validQueue)
 
             if (isAlbumPlaying && player != null) {
                 MusicPlayerManager.togglePlayPause()
@@ -313,7 +316,11 @@ class ListActivity : AppCompatActivity() {
         val player = MusicPlayerManager.player
         val isPlaying = player != null && player.isPlaying
         val currentMusicId = MusicPlayerManager.MUSIC_ID
-        val isAlbumPlaying = !currentMusicId.isNullOrBlank() && trackQueue.contains(currentMusicId)
+        val validQueue = trackQueue.filterNotNull().filter { it.isNotBlank() && it != "<shimmer>" }
+        val currentQueue = MusicPlayerManager.trackQueue.orEmpty().filterNotNull()
+        val isAlbumPlaying = !currentMusicId.isNullOrBlank() &&
+            validQueue.contains(currentMusicId) &&
+            currentQueue.containsAll(validQueue)
 
         val btn = b.playAllBtn
         val isActivePlaying = isAlbumPlaying && isPlaying

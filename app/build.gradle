@@ -12,8 +12,8 @@ android {
         applicationId "dev.melodify.uranophilelab"
         minSdk 24
         targetSdk 37
-        versionCode 25
-        versionName '5.5.3-alpha.3'
+        versionCode 26
+        versionName '5.5.3'
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         //Universal APK Supporting All ABIs

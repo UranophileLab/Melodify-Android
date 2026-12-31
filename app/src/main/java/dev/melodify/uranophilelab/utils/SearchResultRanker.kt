@@ -54,12 +54,12 @@ object SearchResultRanker {
             normArtist.contains(normQuery) -> score += 20.0
         }
 
-        val titleOverlap = queryTokens.count { it in titleTokens }
-        val artistOverlap = queryTokens.count { it in artistTokens }
-        val total = queryTokens.size.toDouble()
+        val titleOverlap = weightedOverlap(queryTokens, titleTokens)
+        val artistOverlap = weightedOverlap(queryTokens, artistTokens)
+        val totalWeight = queryTokens.sumOf { tokenWeight(it) }.coerceAtLeast(1.0)
 
-        score += (titleOverlap / total) * 30.0
-        score += (artistOverlap / total) * 15.0
+        score += (titleOverlap / totalWeight) * 35.0
+        score += (artistOverlap / totalWeight) * 15.0
 
         // Gentle boost for well-known tracks when relevance scores are close.
         val plays = song.playCount ?: 0
@@ -81,5 +81,30 @@ object SearchResultRanker {
             normalizedText.contains("sped up") ||
             normalizedText.contains("slowed") ||
             normalizedText.contains("instrumental cover")
+    }
+
+    private val FILLER_TOKENS = setOf(
+        "hai", "hain", "raha", "rahi", "rahe", "tha", "thi", "the",
+        "ka", "ki", "ke", "ko", "se", "me", "mein", "pe", "par",
+        "ho", "a", "an", "of", "in", "on", "to", "is"
+    )
+
+    private fun tokenWeight(token: String): Double {
+        return if (token in FILLER_TOKENS) 0.25 else 1.0
+    }
+
+    private fun weightedOverlap(queryTokens: Set<String>, candidateTokens: Set<String>): Double {
+        var matched = 0.0
+        for (q in queryTokens) {
+            val weight = tokenWeight(q)
+            when {
+                q in candidateTokens -> matched += weight
+                q.length >= 4 && candidateTokens.any { c ->
+                    c.length >= 4 && c.substring(0, 3) == q.substring(0, 3) &&
+                        kotlin.math.abs(c.length - q.length) <= 1
+                } -> matched += weight * 0.75
+            }
+        }
+        return matched
     }
 }

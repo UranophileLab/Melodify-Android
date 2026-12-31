@@ -136,8 +136,160 @@ class ApiManager(context: Context?) {
             RequestNetworkController.GET,
             SEARCH_URL + SONGS,
             "",
-            listener
+            object : RequestNetwork.RequestListener {
+                override fun onResponse(
+                    tag: String?,
+                    response: String?,
+                    responseHeaders: HashMap<String?, Any?>?
+                ) {
+                    if (hasNonEmptySongResults(response) || (page != null && page > 1)) {
+                        listener.onResponse(tag, response, responseHeaders)
+                    } else {
+                        fallbackSearchSongsViaAutocomplete(query, limit, listener)
+                    }
+                }
+
+                override fun onErrorResponse(tag: String?, message: String?) {
+                    if (page != null && page > 1) {
+                        listener.onErrorResponse(tag, message)
+                    } else {
+                        fallbackSearchSongsViaAutocomplete(query, limit, listener)
+                    }
+                }
+            }
         )
+    }
+
+    private fun fallbackSearchSongsViaAutocomplete(
+        query: String,
+        limit: Int?,
+        listener: RequestNetwork.RequestListener
+    ) {
+        if (query.isBlank()) {
+            listener.onResponse("", EMPTY_SONG_SEARCH_JSON, HashMap())
+            return
+        }
+        val variants = buildAutocompleteQueryVariants(query)
+        val maxIds = (limit ?: 25).coerceIn(20, 40)
+        val responsesByIndex = arrayOfNulls<String>(variants.size)
+        val headersByIndex = arrayOfNulls<HashMap<String?, Any?>?>(variants.size)
+        val remaining = java.util.concurrent.atomic.AtomicInteger(variants.size)
+        val failed = java.util.concurrent.atomic.AtomicInteger(0)
+        val lastError = java.util.concurrent.atomic.AtomicReference<String?>(null)
+
+        fun onAllComplete() {
+            val orderedIds = LinkedHashSet<String>()
+            var firstPlaylistId: String? = null
+            // Prefer cleaned/shorter query variants first so Hindi filler words like
+            // "raha hai" don't crowd out the real song album PIDs from maxIds.
+            for (i in responsesByIndex.indices.reversed()) {
+                val resp = responsesByIndex[i] ?: continue
+                val (variantIds, playlistId) = extractAutocompleteSongIdsAndPlaylist(resp, maxIds)
+                for (id in variantIds) {
+                    if (orderedIds.size < maxIds) orderedIds.add(id)
+                }
+                if (firstPlaylistId == null && !playlistId.isNullOrBlank()) {
+                    firstPlaylistId = playlistId
+                }
+            }
+            val responseHeaders = headersByIndex.firstOrNull { it != null } ?: HashMap()
+            if (orderedIds.isNotEmpty()) {
+                retrieveSongsByIds(
+                    orderedIds.joinToString(","),
+                    object : RequestNetwork.RequestListener {
+                        override fun onResponse(
+                            tag: String?,
+                            response: String?,
+                            responseHeaders: HashMap<String?, Any?>?
+                        ) {
+                            val wrapped = wrapSongsArrayAsSearchResponse(response)
+                            listener.onResponse(
+                                tag,
+                                wrapped ?: EMPTY_SONG_SEARCH_JSON,
+                                responseHeaders
+                            )
+                        }
+
+                        override fun onErrorResponse(tag: String?, message: String?) {
+                            listener.onResponse(tag, EMPTY_SONG_SEARCH_JSON, responseHeaders)
+                        }
+                    }
+                )
+                return
+            }
+            if (!firstPlaylistId.isNullOrBlank()) {
+                retrievePlaylistById(
+                    firstPlaylistId,
+                    1,
+                    maxIds,
+                    object : RequestNetwork.RequestListener {
+                        override fun onResponse(
+                            tag: String?,
+                            response: String?,
+                            responseHeaders: HashMap<String?, Any?>?
+                        ) {
+                            val wrapped = wrapPlaylistSongsAsSearchResponse(response)
+                            listener.onResponse(
+                                tag,
+                                wrapped ?: EMPTY_SONG_SEARCH_JSON,
+                                responseHeaders
+                            )
+                        }
+
+                        override fun onErrorResponse(tag: String?, message: String?) {
+                            listener.onResponse(tag, EMPTY_SONG_SEARCH_JSON, responseHeaders)
+                        }
+                    }
+                )
+                return
+            }
+            if (failed.get() == variants.size) {
+                listener.onErrorResponse("", lastError.get())
+            } else {
+                listener.onResponse("", EMPTY_SONG_SEARCH_JSON, responseHeaders)
+            }
+        }
+
+        val directUrl = "https://www.jiosaavn.com/api.php"
+        variants.forEachIndexed { idx, variantQuery ->
+            val queryMap = HashMap<String?, Any?>()
+            queryMap["__call"] = "autocomplete.get"
+            queryMap["_format"] = "json"
+            queryMap["_marker"] = "0"
+            queryMap["api_version"] = "4"
+            queryMap["ctx"] = "web6dot0"
+            queryMap["query"] = variantQuery
+
+            val req = newRequestNetwork()
+            req.headers?.set("User-Agent", "Mozilla/5.0")
+            req.setParams(queryMap, RequestNetworkController.REQUEST_PARAM)
+            req.startRequestNetwork(
+                RequestNetworkController.GET,
+                directUrl,
+                "",
+                object : RequestNetwork.RequestListener {
+                    override fun onResponse(
+                        tag: String?,
+                        response: String?,
+                        responseHeaders: HashMap<String?, Any?>?
+                    ) {
+                        responsesByIndex[idx] = response
+                        headersByIndex[idx] = responseHeaders
+                        if (remaining.decrementAndGet() == 0) {
+                            onAllComplete()
+                        }
+                    }
+
+                    override fun onErrorResponse(tag: String?, message: String?) {
+                        failed.incrementAndGet()
+                        lastError.set(message)
+                        if (remaining.decrementAndGet() == 0) {
+                            onAllComplete()
+                        }
+                    }
+                }
+            )
+        }
     }
 
     fun searchAlbums(
@@ -619,6 +771,139 @@ class ApiManager(context: Context?) {
         private val PLAYLISTS_URL: String = BASE_URL + "playlists"
 
         private const val DEFAULT_LANGUAGES = "hindi,english,punjabi,tamil,telugu,marathi,gujarati,bengali,kannada,bhojpuri,malayalam,urdu,haryanvi,rajasthani,odia,assamese"
+        private const val EMPTY_SONG_SEARCH_JSON = """{"success":true,"data":{"total":0,"start":1,"results":[]}}"""
+
+        private fun hasNonEmptySongResults(responseJson: String?): Boolean {
+            if (responseJson.isNullOrBlank()) return false
+            return try {
+                val root = JsonParser.parseString(responseJson).asJsonObject
+                val data = root.getAsJsonObject("data") ?: return false
+                val results = data.getAsJsonArray("results") ?: return false
+                results.size() > 0
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        private val SEARCH_FILLER_WORDS = setOf(
+            "hai", "hain", "raha", "rahi", "rahe", "tha", "thi", "the",
+            "ka", "ki", "ke", "ko", "se", "me", "mein", "pe", "par",
+            "song", "songs", "lyrics", "full", "video", "audio", "mp3",
+            "official", "original", "music"
+        )
+
+        private fun buildAutocompleteQueryVariants(query: String): List<String> {
+            val trimmed = query.trim().replace(Regex("\\s+"), " ")
+            if (trimmed.isEmpty()) return emptyList()
+            val variants = LinkedHashSet<String>()
+            variants.add(trimmed)
+
+            val tokens = trimmed.split(" ").filter { it.isNotBlank() }
+            val significant = tokens.filterNot { it.lowercase() in SEARCH_FILLER_WORDS }
+            if (significant.size >= 2) {
+                val cleaned = significant.joinToString(" ")
+                if (!cleaned.equals(trimmed, ignoreCase = true)) {
+                    variants.add(cleaned)
+                }
+                if (significant.size > 2) {
+                    val prefix = significant.take(2).joinToString(" ")
+                    variants.add(prefix)
+                }
+            }
+            return variants.take(3)
+        }
+
+        private fun extractAutocompleteSongIdsAndPlaylist(
+            responseJson: String?,
+            maxIds: Int
+        ): Pair<List<String>, String?> {
+            if (responseJson.isNullOrBlank()) return emptyList<String>() to null
+            return try {
+                val root = JsonParser.parseString(responseJson).asJsonObject
+                val ids = LinkedHashSet<String>()
+
+                root.getAsJsonObject("topquery")?.getAsJsonArray("data")?.forEach { elem ->
+                    if (elem.isJsonObject) {
+                        val obj = elem.asJsonObject
+                        if (obj.optString("type").equals("song", ignoreCase = true)) {
+                            obj.optString("id").takeIf { it.isNotBlank() }?.let { ids.add(it) }
+                        }
+                    }
+                }
+
+                root.getAsJsonObject("songs")?.getAsJsonArray("data")?.forEach { elem ->
+                    if (elem.isJsonObject) {
+                        elem.asJsonObject.optString("id").takeIf { it.isNotBlank() }?.let { ids.add(it) }
+                    }
+                }
+
+                root.getAsJsonObject("albums")?.getAsJsonArray("data")?.forEach { elem ->
+                    if (elem.isJsonObject) {
+                        val moreInfo = elem.asJsonObject.getAsJsonObject("more_info")
+                        val pids = moreInfo?.optString("song_pids").orEmpty()
+                        pids.split(",").forEach { rawId ->
+                            val cleanId = rawId.trim()
+                            if (cleanId.isNotBlank() && ids.size < maxIds) {
+                                ids.add(cleanId)
+                            }
+                        }
+                    }
+                }
+
+                var firstPlaylistId: String? = null
+                root.getAsJsonObject("playlists")?.getAsJsonArray("data")?.forEach { elem ->
+                    if (firstPlaylistId == null && elem.isJsonObject) {
+                        firstPlaylistId = elem.asJsonObject.optString("id").takeIf { it.isNotBlank() }
+                    }
+                }
+
+                ids.take(maxIds) to firstPlaylistId
+            } catch (_: Exception) {
+                emptyList<String>() to null
+            }
+        }
+
+        private fun wrapSongsArrayAsSearchResponse(songsBody: String?): String? {
+            if (songsBody.isNullOrBlank()) return null
+            return try {
+                val root = JsonParser.parseString(songsBody).asJsonObject
+                val dataArray = root.getAsJsonArray("data") ?: return null
+                if (dataArray.size() == 0) return null
+                val dataObj = com.google.gson.JsonObject().apply {
+                    addProperty("total", dataArray.size())
+                    addProperty("start", 1)
+                    add("results", dataArray)
+                }
+                val wrapped = com.google.gson.JsonObject().apply {
+                    addProperty("success", true)
+                    add("data", dataObj)
+                }
+                wrapped.toString()
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        private fun wrapPlaylistSongsAsSearchResponse(playlistBody: String?): String? {
+            if (playlistBody.isNullOrBlank()) return null
+            return try {
+                val root = JsonParser.parseString(playlistBody).asJsonObject
+                val songsArray = root.getAsJsonObject("data")?.getAsJsonArray("songs") ?: return null
+                if (songsArray.size() == 0) return null
+                val dataObj = com.google.gson.JsonObject().apply {
+                    addProperty("total", songsArray.size())
+                    addProperty("start", 1)
+                    add("results", songsArray)
+                }
+                val wrapped = com.google.gson.JsonObject().apply {
+                    addProperty("success", true)
+                    add("data", dataObj)
+                }
+                wrapped.toString()
+            } catch (_: Exception) {
+                null
+            }
+        }
 
         private fun com.google.gson.JsonObject.optString(key: String): String {
             val elem = get(key) ?: return ""

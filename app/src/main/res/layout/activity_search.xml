@@ -314,6 +314,48 @@
                 android:scrollbars="none"
                 android:visibility="gone" />
 
+            <LinearLayout
+                android:id="@+id/empty_state_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/_24sdp"
+                android:paddingVertical="@dimen/_48sdp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="@dimen/_44sdp"
+                    android:layout_height="@dimen/_44sdp"
+                    android:alpha="0.45"
+                    android:contentDescription="@null"
+                    android:src="@drawable/search_24px"
+                    app:tint="@color/textSec" />
+
+                <TextView
+                    android:id="@+id/empty_state_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/_12sdp"
+                    android:fontFamily="@font/avenir_next_bold"
+                    android:gravity="center"
+                    android:text="No results found"
+                    android:textColor="@color/text_light"
+                    android:textSize="@dimen/_14ssp" />
+
+                <TextView
+                    android:id="@+id/empty_state_subtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/_4sdp"
+                    android:fontFamily="@font/avenir_next_regular"
+                    android:gravity="center"
+                    android:text="Try checking your spelling or searching for another song, album, or artist."
+                    android:textColor="@color/textSec"
+                    android:textSize="@dimen/_11ssp" />
+
+            </LinearLayout>
+
         </LinearLayout>
 
     </androidx.core.widget.NestedScrollView>

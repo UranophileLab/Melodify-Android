@@ -96,6 +96,8 @@ object MusicPlayerManager {
     }
     @Volatile
     private var playRequestGeneration: Long = 0L
+    @Volatile
+    private var isTransitioningToNextTrack: Boolean = false
 
     var appContext: Context? = null
     private var simpleCache: SimpleCache? = null
@@ -186,24 +188,32 @@ object MusicPlayerManager {
                         updateWidget()
                     }
                     Player.STATE_ENDED -> {
-                        val currentPos = player?.currentPosition ?: 0
-                        val duration = player?.duration ?: 0
+                        val currentPos = player?.currentPosition ?: 0L
+                        val duration = player?.duration ?: C.TIME_UNSET
                         appContext?.let { ctx ->
-                            ListeningEventTracker.onTrackEnded(ctx, completed = true, wasSkipped = false)
+                            ListeningEventTracker.onTrackEnded(
+                                ctx,
+                                completed = true,
+                                wasSkipped = false,
+                                currentPositionMs = currentPos
+                            )
                         }
-                        val isNearEnd = if (duration >= 1500) {
-                            currentPos >= duration - 1500
-                        } else {
-                            duration > 0 && currentPos >= (duration * 0.8).toLong()
+                        if (duration > 0L && currentPos < duration - 2000L) {
+                            Log.w(TAG, "STATE_ENDED fired before reported duration (pos: $currentPos, dur: $duration). Advancing queue anyway.")
                         }
-                        if (isNearEnd) {
-                            if (SleepTimerManager.finishEndOfTrackNow()) {
-                                return
-                            }
-                            nextTrack()
-                        } else {
-                            Log.w(TAG, "STATE_ENDED fired prematurely (pos: $currentPos, dur: $duration). Ignoring auto-skip.")
+                        if (SleepTimerManager.finishEndOfTrackNow()) {
+                            isTransitioningToNextTrack = false
+                            return
                         }
+                        val p = player
+                        if (p != null && p.repeatMode == Player.REPEAT_MODE_ONE) {
+                            isTransitioningToNextTrack = false
+                            p.seekTo(0)
+                            p.play()
+                            return
+                        }
+                        isTransitioningToNextTrack = true
+                        nextTrack(fromCompletion = true)
                     }
                     else -> {
                         updateWidget()
@@ -213,12 +223,16 @@ object MusicPlayerManager {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 Log.i(TAG, "Player isPlaying changed to: $isPlaying")
+                if (isPlaying) {
+                    isTransitioningToNextTrack = false
+                }
                 showNotification(if (isPlaying) R.drawable.baseline_pause_24 else R.drawable.play_arrow_24px)
                 updateWidget()
             }
 
             override fun onPlayerError(error: PlaybackException) {
                 Log.e(TAG, "Player error: ${error.message}", error)
+                isTransitioningToNextTrack = false
                 appContext?.let { errCtx ->
                     mainHandler.post {
                         android.widget.Toast.makeText(errCtx, "Playback error: ${error.localizedMessage ?: "Unable to play track"}", android.widget.Toast.LENGTH_SHORT).show()
@@ -431,7 +445,7 @@ object MusicPlayerManager {
                 val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                 manager?.notify(1, notification)
             }
-        } else {
+        } else if (!isTransitioningToNextTrack) {
             try {
                 musicService?.let { svc ->
                     androidx.core.app.ServiceCompat.stopForeground(
@@ -440,6 +454,9 @@ object MusicPlayerManager {
                     )
                 }
             } catch (_: Exception) {}
+            val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            manager?.notify(1, notification)
+        } else {
             val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             manager?.notify(1, notification)
         }
@@ -669,19 +686,11 @@ object MusicPlayerManager {
         val ctx = appContext ?: return
         val id = MUSIC_ID ?: return
         val requestGen = ++playRequestGeneration
-        ApiManager(ctx).retrieveSongById(id, null, object : RequestNetwork.RequestListener {
-            override fun onResponse(tag: String?, response: String?, responseHeaders: HashMap<String?, Any?>?) {
-                if (requestGen != playRequestGeneration || MUSIC_ID != id) return
-                if (response.isNullOrEmpty()) return
-                val songResponse = try {
-                    Gson().fromJson(response, SongResponse::class.java)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error parsing song response", e)
-                    null
-                } ?: return
-                if (songResponse.success && !songResponse.data.isNullOrEmpty()) {
+        val startSongPlayback: (SongResponse) -> Unit = { songResponse ->
+            if (requestGen == playRequestGeneration && MUSIC_ID == id) {
+                val firstSong = songResponse.data?.firstOrNull()
+                if (firstSong != null) {
                     CURRENT_TRACK = songResponse
-                    val firstSong = songResponse.data.firstOrNull() ?: return
                     MUSIC_TITLE = firstSong.name()
                     val artistName = firstSong.artists?.primary?.filterNotNull()?.firstOrNull()?.name() ?: ""
                     MUSIC_DESCRIPTION = if (artistName.isNotBlank()) {
@@ -703,10 +712,48 @@ object MusicPlayerManager {
                     if (isAutoplayEnabled() && (queue.isNullOrEmpty() || track_position >= queue.size - 1)) {
                         prefetchAutoplayRecommendations(firstSong)
                     }
+                } else {
+                    isTransitioningToNextTrack = false
+                    showNotification(R.drawable.play_arrow_24px)
+                }
+            }
+        }
+        ApiManager(ctx).retrieveSongById(id, null, object : RequestNetwork.RequestListener {
+            override fun onResponse(tag: String?, response: String?, responseHeaders: HashMap<String?, Any?>?) {
+                if (requestGen != playRequestGeneration || MUSIC_ID != id) return
+                val songResponse = if (!response.isNullOrEmpty()) {
+                    try {
+                        Gson().fromJson(response, SongResponse::class.java)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Error parsing song response", e)
+                        null
+                    }
+                } else {
+                    null
+                }
+                if (songResponse?.success == true && !songResponse.data.isNullOrEmpty()) {
+                    SharedPreferenceManager.getInstance(ctx).setSongResponseById(id, songResponse)
+                    startSongPlayback(songResponse)
+                } else {
+                    val cached = SharedPreferenceManager.getInstance(ctx).getSongResponseById(id)
+                    if (cached != null && !cached.data.isNullOrEmpty()) {
+                        startSongPlayback(cached)
+                    } else {
+                        isTransitioningToNextTrack = false
+                        showNotification(R.drawable.play_arrow_24px)
+                    }
                 }
             }
             override fun onErrorResponse(tag: String?, message: String?) {
                 Log.e(TAG, "onErrorResponse in playTrack: $message")
+                if (requestGen != playRequestGeneration || MUSIC_ID != id) return
+                val cached = SharedPreferenceManager.getInstance(ctx).getSongResponseById(id)
+                if (cached != null && !cached.data.isNullOrEmpty()) {
+                    startSongPlayback(cached)
+                } else {
+                    isTransitioningToNextTrack = false
+                    showNotification(R.drawable.play_arrow_24px)
+                }
             }
         })
     }
@@ -721,19 +768,21 @@ object MusicPlayerManager {
         Log.i(TAG, "Autoplay: Pre-fetching recommendations matching tone/vibe for seed: ${song.name()} (ID: ${song.id})")
 
         RecommendationManager.getRecommendationsForSong(ctx, song, limit = 30) { recommendedSongs ->
-            isPrefetchingAutoplay = false
-            val existingQueue = trackQueue ?: mutableListOf()
-            val newTrackIds = recommendedSongs
-                .mapNotNull { it.id }
-                .filter { id -> !existingQueue.contains(id) }
+            mainHandler.post {
+                isPrefetchingAutoplay = false
+                val existingQueue = ArrayList(trackQueue ?: emptyList())
+                val newTrackIds = recommendedSongs
+                    .mapNotNull { it.id }
+                    .filter { id -> id.isNotBlank() && id != "<shimmer>" && !existingQueue.contains(id) }
 
-            if (newTrackIds.isNotEmpty()) {
-                Log.i(TAG, "Autoplay: Pre-fetched ${newTrackIds.size} recommended songs (same tone/vibe) into queue")
-                existingQueue.addAll(newTrackIds)
-                trackQueue = existingQueue
-                updateWidget()
-            } else {
-                Log.i(TAG, "Autoplay: No new pre-fetched recommendation IDs found")
+                if (newTrackIds.isNotEmpty()) {
+                    Log.i(TAG, "Autoplay: Pre-fetched ${newTrackIds.size} recommended songs (same tone/vibe) into queue")
+                    existingQueue.addAll(newTrackIds)
+                    trackQueue = existingQueue
+                    updateWidget()
+                } else {
+                    Log.i(TAG, "Autoplay: No new pre-fetched recommendation IDs found")
+                }
             }
         }
     }
@@ -782,6 +831,8 @@ object MusicPlayerManager {
                 }
             } else {
                 Log.i(TAG, "Autoplay: No new recommendation IDs found")
+                isTransitioningToNextTrack = false
+                showNotification(R.drawable.play_arrow_24px)
             }
         }
 
@@ -870,24 +921,52 @@ object MusicPlayerManager {
         })
     }
 
-    fun nextTrack() {
-        appContext?.let { ctx ->
-            val pos = player?.currentPosition ?: 0L
-            ListeningEventTracker.onTrackEnded(ctx, completed = false, wasSkipped = true, currentPositionMs = pos)
+    fun nextTrack(fromCompletion: Boolean = false) {
+        if (!fromCompletion) {
+            appContext?.let { ctx ->
+                val pos = player?.currentPosition ?: 0L
+                ListeningEventTracker.onTrackEnded(ctx, completed = false, wasSkipped = true, currentPositionMs = pos)
+            }
         }
-        val queue = trackQueue ?: return
-        if (queue.isEmpty()) return
-        val p = player ?: return
+        val rawQueue = trackQueue ?: run {
+            isTransitioningToNextTrack = false
+            if (fromCompletion) showNotification(R.drawable.play_arrow_24px)
+            return
+        }
+        val queue = rawQueue.filterNotNull().filter { it.isNotBlank() && it != "<shimmer>" }.toMutableList()
+        if (queue.isEmpty()) {
+            isTransitioningToNextTrack = false
+            if (fromCompletion) showNotification(R.drawable.play_arrow_24px)
+            return
+        }
+        if (queue.size != rawQueue.size) {
+            val currentIdx = MUSIC_ID?.let { id -> queue.indexOf(id) } ?: -1
+            trackQueue = ArrayList<String?>(queue)
+            if (currentIdx >= 0) track_position = currentIdx
+        }
+        val p = player ?: run {
+            isTransitioningToNextTrack = false
+            return
+        }
 
         if (track_position >= queue.size - 1) {
             when (p.repeatMode) {
-                Player.REPEAT_MODE_ONE -> { p.seekTo(0); p.play(); return }
-                Player.REPEAT_MODE_ALL -> { track_position = 0 }
+                Player.REPEAT_MODE_ONE -> {
+                    isTransitioningToNextTrack = false
+                    p.seekTo(0)
+                    p.play()
+                    return
+                }
+                Player.REPEAT_MODE_ALL -> {
+                    track_position = 0
+                }
                 else -> {
                     if (isAutoplayEnabled()) {
                         fetchAutoplayRecommendationsAndPlay()
                         return
                     }
+                    isTransitioningToNextTrack = false
+                    if (fromCompletion) showNotification(R.drawable.play_arrow_24px)
                     return
                 }
             }
@@ -896,15 +975,17 @@ object MusicPlayerManager {
         }
 
         val targetId = queue.getOrNull(track_position)
-        if (targetId != null) {
+        if (!targetId.isNullOrBlank()) {
             MUSIC_ID = targetId
             playTrack()
-            showNotification()
+            showNotification(R.drawable.baseline_pause_24)
             updateWidget()
-        } else if (queue.isNotEmpty()) {
+        } else {
             track_position = 0
             MUSIC_ID = queue[0]
-            if (MUSIC_ID != null) playTrack()
+            playTrack()
+            showNotification(R.drawable.baseline_pause_24)
+            updateWidget()
         }
     }
 
